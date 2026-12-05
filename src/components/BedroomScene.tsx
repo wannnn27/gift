@@ -13,6 +13,9 @@ import DoorZone from './room/DoorZone';
 import RoomCameraRig from './room/RoomCameraRig';
 import Hotspot from './room/Hotspot';
 import { useDecorTextures } from './room/decorTextures';
+import Walker from '../walk/Walker';
+import Interactable from '../walk/Interactable';
+import { StudioEnvironment, useLathe, useTube } from './realism';
 
 type RoomTextures = {
   tileTexture: THREE.CanvasTexture;
@@ -26,6 +29,9 @@ let roomTextureCache: RoomTextures | null = null;
 
 type SceneProps = {
   entered: boolean;
+  walking: boolean;
+  paused: boolean;
+  onWalkZone: (zone: RoomZoneId) => void;
   bookFocused: boolean;
   lampOn: boolean;
   started: boolean;
@@ -1318,6 +1324,12 @@ function TeaSet({
     []
   );
 
+  const potBody = useLathe([[0, 0], [0.09, 0], [0.145, 0.04], [0.17, 0.12], [0.155, 0.2], [0.105, 0.255], [0.075, 0.27], [0, 0.27]]);
+  const saucer = useLathe([[0, 0], [0.08, 0], [0.135, 0.014], [0.158, 0.032], [0.15, 0.036], [0.12, 0.022], [0, 0.016]]);
+  const cup = useLathe([[0, 0], [0.055, 0], [0.085, 0.03], [0.102, 0.08], [0.108, 0.135], [0.099, 0.136], [0.092, 0.08], [0.075, 0.03], [0, 0.018]]);
+  const potSpout = useTube([[-0.14, 0.09, 0], [-0.21, 0.13, 0], [-0.235, 0.21, 0], [-0.275, 0.245, 0]], 0.022);
+  const potHandle = useTube([[0.14, 0.21, 0], [0.235, 0.215, 0], [0.255, 0.12, 0], [0.15, 0.065, 0]], 0.018);
+
   useFrame(({ clock }) => {
     if (!steamRef.current) return;
     steamRef.current.children.forEach((child, i) => {
@@ -1342,39 +1354,53 @@ function TeaSet({
       undiscovered={undiscovered}
       beaconOffset={[-0.12, 0.34, 0.24]}
     >
-      {/* Teapot */}
-      <group position={[0.12, 0.14, -0.14]} rotation={[0, -0.4, 0]}>
-        <mesh castShadow>
-          <sphereGeometry args={[0.17, 22, 18]} />
-          <meshStandardMaterial color="#cb624b" roughness={0.48} />
+      {/* Glazed polka-dot teapot */}
+      <group position={[0.12, 0.02, -0.14]} rotation={[0, -0.4, 0]}>
+        <mesh geometry={potBody} castShadow receiveShadow>
+          <meshPhysicalMaterial color="#c9573f" roughness={0.2} clearcoat={1} clearcoatRoughness={0.08} />
         </mesh>
-        <mesh position={[0, 0.15, 0]}>
-          <cylinderGeometry args={[0.07, 0.085, 0.05, 16]} />
-          <meshStandardMaterial color="#e8b8a8" roughness={0.45} />
+        {Array.from({ length: 14 }).map((_, i) => {
+          const a = (i / 14) * Math.PI * 2;
+          const high = i % 2 === 0;
+          const r = high ? 0.167 : 0.169;
+          return (
+            <mesh key={i} position={[Math.cos(a) * r, high ? 0.16 : 0.095, Math.sin(a) * r]} rotation={[0, Math.PI / 2 - a, 0]} scale={[1, 1, 0.25]}>
+              <sphereGeometry args={[0.017, 14, 12]} />
+              <meshPhysicalMaterial color="#f6e6d6" roughness={0.2} clearcoat={1} />
+            </mesh>
+          );
+        })}
+        <mesh position={[0, 0.268, 0]} scale={[1, 0.34, 1]}>
+          <sphereGeometry args={[0.083, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshPhysicalMaterial color="#e8b8a8" roughness={0.18} clearcoat={1} />
         </mesh>
-        <mesh position={[-0.18, 0.03, 0]} rotation={[0, 0, 0.65]}>
-          <cylinderGeometry args={[0.022, 0.036, 0.18, 12]} />
-          <meshStandardMaterial color="#cb624b" roughness={0.48} />
+        <mesh position={[0, 0.31, 0]}>
+          <sphereGeometry args={[0.024, 18, 14]} />
+          <meshPhysicalMaterial color="#c9a063" metalness={0.8} roughness={0.25} />
         </mesh>
-        <mesh position={[0.16, 0.02, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <torusGeometry args={[0.08, 0.018, 8, 16, Math.PI]} />
-          <meshStandardMaterial color="#cb624b" roughness={0.48} />
+        <mesh geometry={potSpout} castShadow>
+          <meshPhysicalMaterial color="#c9573f" roughness={0.2} clearcoat={1} />
+        </mesh>
+        <mesh geometry={potHandle} castShadow>
+          <meshPhysicalMaterial color="#c9573f" roughness={0.2} clearcoat={1} />
         </mesh>
       </group>
 
       {/* Teacup & Saucer */}
       <group position={[-0.12, 0.02, 0.24]}>
-        <mesh receiveShadow>
-          <cylinderGeometry args={[0.15, 0.11, 0.025, 24]} />
-          <meshStandardMaterial color="#ece5da" roughness={0.35} />
+        <mesh geometry={saucer} position={[0, -0.012, 0]} receiveShadow castShadow>
+          <meshPhysicalMaterial color="#ece5da" roughness={0.18} clearcoat={1} side={THREE.DoubleSide} />
         </mesh>
-        <mesh position={[0, 0.08, 0]} castShadow>
-          <cylinderGeometry args={[0.105, 0.072, 0.13, 24]} />
-          <meshStandardMaterial color="#2c3331" roughness={0.35} />
+        <mesh geometry={cup} position={[0, 0.012, 0]} castShadow>
+          <meshPhysicalMaterial color="#2c3b37" roughness={0.18} clearcoat={1} side={THREE.DoubleSide} />
         </mesh>
-        <mesh position={[0, 0.142, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.092, 20]} />
-          <meshStandardMaterial color="#3c2a21" roughness={0.2} />
+        <mesh position={[0.108, 0.082, 0]} rotation={[0, 0, -Math.PI / 2]}>
+          <torusGeometry args={[0.036, 0.01, 10, 24, Math.PI]} />
+          <meshPhysicalMaterial color="#2c3b37" roughness={0.18} clearcoat={1} />
+        </mesh>
+        <mesh position={[0, 0.128, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.095, 32]} />
+          <meshPhysicalMaterial color="#6b3a1c" roughness={0.04} clearcoat={1} />
         </mesh>
         <group ref={steamRef}>
           {wisps.map((w, i) => (
@@ -1393,6 +1419,8 @@ function TeaSet({
 function ClocheCake({ undiscovered, onClick }: { undiscovered: boolean; onClick: () => void }) {
   const domeRef = useRef<THREE.Group>(null);
   const [lifted, setLifted] = useState(false);
+
+  const dome = useLathe([[0.298, 0], [0.294, 0.14], [0.29, 0.3], [0.27, 0.4], [0.22, 0.48], [0.14, 0.535], [0.05, 0.557], [0.012, 0.57]], 64);
 
   useFrame((_, delta) => {
     if (!domeRef.current) return;
@@ -1432,34 +1460,67 @@ function ClocheCake({ undiscovered, onClick }: { undiscovered: boolean; onClick:
         <cylinderGeometry args={[0.23, 0.24, 0.24, 32]} />
         <meshStandardMaterial color="#f2eae1" roughness={0.78} />
       </mesh>
-      {/* Red Berries on Top */}
-      {Array.from({ length: 6 }).map((_, i) => {
-        const a = (i / 6) * Math.PI * 2;
+      {/* Frosting rim, drips and piped cream */}
+      <mesh position={[0, 0.418, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.215, 0.02, 14, 48]} />
+        <meshPhysicalMaterial color="#d9707c" roughness={0.25} clearcoat={0.8} />
+      </mesh>
+      <mesh position={[0, 0.422, 0]}>
+        <cylinderGeometry args={[0.222, 0.222, 0.012, 48]} />
+        <meshPhysicalMaterial color="#d9707c" roughness={0.25} clearcoat={0.8} />
+      </mesh>
+      {Array.from({ length: 16 }).map((_, i) => {
+        const a = (i / 16) * Math.PI * 2;
+        const length = 0.025 + ((i * 7) % 5) * 0.012;
         return (
-          <mesh key={i} position={[Math.cos(a) * 0.12, 0.435, Math.sin(a) * 0.12]}>
-            <sphereGeometry args={[0.035, 10, 10]} />
-            <meshStandardMaterial color="#a42e38" roughness={0.36} />
+          <mesh key={`drip-${i}`} position={[Math.cos(a) * 0.231, 0.41 - length / 2, Math.sin(a) * 0.231]}>
+            <capsuleGeometry args={[0.014, length, 6, 12]} />
+            <meshPhysicalMaterial color="#d9707c" roughness={0.25} clearcoat={0.8} />
           </mesh>
         );
       })}
-      <mesh position={[0, 0.445, 0]}>
-        <sphereGeometry args={[0.038, 10, 10]} />
-        <meshStandardMaterial color="#a42e38" roughness={0.36} />
-      </mesh>
+      {Array.from({ length: 20 }).map((_, i) => {
+        const a = (i / 20) * Math.PI * 2;
+        return (
+          <mesh key={`pearl-${i}`} position={[Math.cos(a) * 0.243, 0.192, Math.sin(a) * 0.243]}>
+            <sphereGeometry args={[0.022, 14, 12]} />
+            <meshStandardMaterial color="#fbf5ea" roughness={0.7} />
+          </mesh>
+        );
+      })}
+      {/* Glossy cherries with stems */}
+      {Array.from({ length: 6 }).map((_, i) => {
+        const a = (i / 6) * Math.PI * 2;
+        return (
+          <group key={i} position={[Math.cos(a) * 0.14, 0.445, Math.sin(a) * 0.14]}>
+            <mesh position={[0, -0.012, 0]} scale={[1, 0.45, 1]}>
+              <sphereGeometry args={[0.048, 20, 14]} />
+              <meshStandardMaterial color="#fbf5ea" roughness={0.7} />
+            </mesh>
+            <mesh position={[0, 0.018, 0]} castShadow>
+              <sphereGeometry args={[0.033, 20, 18]} />
+              <meshPhysicalMaterial color="#8f1626" roughness={0.08} clearcoat={1} />
+            </mesh>
+            <mesh position={[0.012, 0.063, 0]} rotation={[0, 0, -0.45]}>
+              <cylinderGeometry args={[0.0028, 0.0028, 0.055, 8]} />
+              <meshStandardMaterial color="#4f6b2c" roughness={0.8} />
+            </mesh>
+          </group>
+        );
+      })}
 
-      {/* Translucent Glass Cloche Dome */}
+      {/* Blown-glass cloche */}
       <group ref={domeRef}>
-        <mesh position={[0, 0.35, 0]}>
-          <cylinderGeometry args={[0.29, 0.3, 0.34, 32, 1, true]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.08} metalness={0.12} transparent opacity={0.2} side={THREE.DoubleSide} />
+        <mesh geometry={dome} position={[0, 0.19, 0]} renderOrder={2}>
+          <meshPhysicalMaterial color="#ffffff" roughness={0.02} metalness={0} transparent opacity={0.16} envMapIntensity={5} clearcoat={1} depthWrite={false} />
         </mesh>
-        <mesh position={[0, 0.52, 0]}>
-          <sphereGeometry args={[0.29, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.08} metalness={0.12} transparent opacity={0.2} side={THREE.DoubleSide} />
+        <mesh position={[0, 0.195, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.298, 0.007, 10, 64]} />
+          <meshPhysicalMaterial color="#ffffff" roughness={0.04} transparent opacity={0.55} envMapIntensity={4} />
         </mesh>
-        <mesh position={[0, 0.83, 0]}>
-          <sphereGeometry args={[0.032, 12, 12]} />
-          <meshStandardMaterial color="#ffffff" roughness={0.12} metalness={0.15} transparent opacity={0.42} />
+        <mesh position={[0, 0.775, 0]}>
+          <sphereGeometry args={[0.036, 24, 18]} />
+          <meshPhysicalMaterial color="#ffffff" roughness={0.02} transparent opacity={0.5} envMapIntensity={5} />
         </mesh>
       </group>
     </Hotspot>
@@ -2183,6 +2244,7 @@ function SceneContents(props: SceneProps & { propDraggingRef: MutableRefObject<b
       <color attach="background" args={['#1a1410']} />
       <fog attach="fog" args={['#1a1410', 10, 24]} />
       <RoomLighting zone={props.zone} lampOn={props.lampOn} />
+      <StudioEnvironment />
 
       <CornerRoomShell />
       <CornerStringLights on={props.lampOn} />
@@ -2273,6 +2335,17 @@ function SceneContents(props: SceneProps & { propDraggingRef: MutableRefObject<b
         onTakeKeys={props.onTakeKeys}
         onLookMirror={props.onLookMirror}
       />
+      {/* Reach points for props that are clicked or dragged directly */}
+      <Interactable
+        position={[-0.6, 1.0, 0.14]}
+        label="Putar kaset berikutnya"
+        onActivate={() => {
+          const list = props.cassettes.slice(0, 3);
+          const current = list.findIndex((item) => item.id === props.activeCassette?.id);
+          if (list.length) props.onDropCassette(list[(current + 1) % list.length]);
+        }}
+      />
+      <Interactable position={[-1.4, 2.05, -0.6]} label="Lihat foto di dinding" onActivate={() => props.onOpenPhoto(0)} />
       <AmbientRoomMotes lampOn={props.lampOn} />
       {/* Warm counter bounce glow */}
       <mesh position={[0, 0.934, -0.15]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -2297,7 +2370,7 @@ export default function BedroomScene(props: SceneProps) {
 
   return (
     <Canvas
-      shadows
+      shadows="soft"
       dpr={[1, 1.85]}
       camera={{
         position: [0, 3.02, 4.95],
@@ -2314,12 +2387,23 @@ export default function BedroomScene(props: SceneProps) {
       }}
       onCreated={({ camera }) => camera.lookAt(0, 1.05, -0.9)}
     >
-      <RoomCameraRig
-        zone={props.zone}
-        resetToken={props.viewResetToken}
-        fovScale={isMobile ? 1.32 : 1}
-        propDraggingRef={propDraggingRef}
-      />
+      {props.walking ? (
+        <Walker
+          zone={props.zone}
+          resetToken={props.viewResetToken}
+          paused={props.paused}
+          fov={isMobile ? 68 : 55}
+          propDraggingRef={propDraggingRef}
+          onZoneChange={props.onWalkZone}
+        />
+      ) : (
+        <RoomCameraRig
+          zone={props.zone}
+          resetToken={props.viewResetToken}
+          fovScale={isMobile ? 1.32 : 1}
+          propDraggingRef={propDraggingRef}
+        />
+      )}
       <SceneContents {...props} propDraggingRef={propDraggingRef} />
     </Canvas>
   );

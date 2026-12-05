@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Images, Pause, Play, Camera } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Images, Pause, Play, Camera, ZoomIn, ZoomOut } from 'lucide-react';
 import ModalShell from './ModalShell';
 import type { MemoryPhoto } from '../data/giftConfig';
 
@@ -25,11 +25,13 @@ export default function MemoryGallery({
   onClose,
 }: Props) {
   const [imageFailed, setImageFailed] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const safeIndex = photos.length ? Math.min(Math.max(0, currentIndex), photos.length - 1) : 0;
   const photo = photos[safeIndex];
 
   useEffect(() => {
     setImageFailed(false);
+    setZoomed(false);
   }, [safeIndex, photo?.src]);
 
   useEffect(() => {
@@ -42,7 +44,12 @@ export default function MemoryGallery({
   }, [onNext, onPrevious]);
 
   return (
-    <ModalShell title="Album kenangan kita" eyebrow="MOMEN YANG INGIN KUSIMPAN" onClose={onClose} className="gallery-modal">
+    <ModalShell
+      title="Album kenangan kita"
+      eyebrow="MOMEN YANG INGIN KUSIMPAN"
+      onClose={onClose}
+      className="gallery-modal"
+    >
       {photos.length === 0 ? (
         <div className="empty-album">
           <div className="open-album" aria-hidden="true">
@@ -71,12 +78,20 @@ export default function MemoryGallery({
           <div className="photo-count">
             {String(safeIndex + 1).padStart(2, '0')} <span>/</span> {String(photos.length).padStart(2, '0')}
           </div>
-          <div className="photo-mat">
+          <div className={`photo-mat ${zoomed ? 'is-zoomed' : ''}`}>
             <div className="photo-card-meta">
               <span>DIKENANG DENGAN SAYANG</span>
-              <span aria-hidden="true">♡</span>
+              <button
+                type="button"
+                className="photo-zoom-button"
+                onClick={() => setZoomed((z) => !z)}
+                aria-label={zoomed ? 'Perkecil foto' : 'Perbesar foto'}
+                title={zoomed ? 'Perkecil foto' : 'Perbesar foto'}
+              >
+                {zoomed ? <ZoomOut size={14} /> : <ZoomIn size={14} />}
+              </button>
             </div>
-            <div className="photo-print">
+            <div className="photo-print" onClick={() => !imageFailed && setZoomed((z) => !z)}>
               {!imageFailed && (
                 <img
                   className="memory-photo-backdrop"
@@ -106,6 +121,7 @@ export default function MemoryGallery({
               <span>{photo.caption}</span>
               {photo.date && <small>{photo.date}</small>}
             </div>
+            {photo.story && <p className="photo-story">{photo.story}</p>}
           </div>
 
           {photos.length > 1 && (

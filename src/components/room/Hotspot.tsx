@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Html } from '@react-three/drei';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useInteractable } from '../../walk/Interactable';
 
 type Props = {
   label: string;
@@ -34,6 +35,7 @@ export default function Hotspot({
   const downPos = useRef<{ x: number; y: number } | null>(null);
   const bodyRef = useRef<THREE.Group>(null);
   const beaconRef = useRef<THREE.Mesh>(null);
+  const reachRef = useInteractable(label, onActivate, disabled);
 
   useEffect(() => {
     if (disabled && hovered) {
@@ -88,6 +90,7 @@ export default function Hotspot({
 
   return (
     <group
+      ref={reachRef}
       position={position}
       rotation={rotation}
       onPointerDown={(event) => {

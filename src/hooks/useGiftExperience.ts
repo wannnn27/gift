@@ -13,7 +13,6 @@ export type ActiveModal =
   | 'note'
   | 'book'
   | 'journal'
-  | 'finale'
   | 'gift'
   | 'hidden'
   | 'mirror'
@@ -72,16 +71,16 @@ export function useGiftExperience() {
     };
   }, []);
 
-  // Advance gallery slideshow only while the gallery modal is actually open
+  // Advance gallery slideshow only while the gallery modal is actually open.
+  const photoCount = configuredPhotos().length;
   useEffect(() => {
-    const photos = configuredPhotos();
-    if (activeModal !== 'gallery' || !isGalleryAutoPlay || photos.length < 2) return;
+    if (activeModal !== 'gallery' || !isGalleryAutoPlay || photoCount < 2) return;
     const timer = window.setInterval(
-      () => setCurrentPhotoIndex((index) => (index + 1) % photos.length),
+      () => setCurrentPhotoIndex((index) => (index + 1) % photoCount),
       giftConfig.gallery.interval
     );
     return () => window.clearInterval(timer);
-  }, [activeModal, isGalleryAutoPlay]);
+  }, [activeModal, isGalleryAutoPlay, photoCount]);
 
   useEffect(() => {
     setChimeVolume(volume);

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ROOM, type MomentId, type RoomVisualState } from '../../data/roomLayout';
 import { useDecorTextures } from './decorTextures';
 import Hotspot from './Hotspot';
+import { fabricBump, usePillowGeometry, useQuiltGeometry } from '../realism';
 
 type Props = {
   state: RoomVisualState;
@@ -89,33 +90,26 @@ function BedFrame() {
 function Headboard() {
   return (
     <group position={[BED_X, 0, FRONT_Z - 0.09]}>
-      <mesh position={[0, 0.95, 0]} castShadow receiveShadow>
-        <boxGeometry args={[3.0, 1.0, 0.12]} />
-        <meshStandardMaterial color="#a9726c" roughness={0.92} />
-      </mesh>
-      {/* Tufting */}
-      {Array.from({ length: 8 }).map((_, index) => (
-        <mesh key={index} position={[-1.28 + index * 0.365, 1.02, -0.07]} rotation={[-Math.PI / 2, 0, 0]}>
-          <sphereGeometry args={[0.022, 8, 8]} />
-          <meshStandardMaterial color="#8d5a55" roughness={0.7} />
-        </mesh>
-      ))}
-      {[1.27, 1.02, 0.77].map((y) => (
-        <mesh key={y} position={[0, y, -0.062]} rotation={[0, Math.PI, 0]}>
-          <planeGeometry args={[2.9, 0.012]} />
-          <meshStandardMaterial color="#78524e" roughness={0.9} transparent opacity={0.48} />
+      <RoundedBox args={[3.0, 1.0, 0.08]} radius={0.035} position={[0, 0.95, 0.02]} castShadow receiveShadow>
+        <meshStandardMaterial color="#8d5a55" roughness={0.95} bumpMap={fabricBump()} bumpScale={0.6} />
+      </RoundedBox>
+      {/* Padded velvet channels */}
+      {Array.from({ length: 11 }).map((_, index) => (
+        <mesh key={index} position={[-1.3 + index * 0.26, 1.02, -0.02]} scale={[1, 1, 0.6]} castShadow receiveShadow>
+          <capsuleGeometry args={[0.128, 0.62, 8, 20]} />
+          <meshPhysicalMaterial color="#a9645f" roughness={0.86} sheen={1} sheenColor="#e9aca2" sheenRoughness={0.45} />
         </mesh>
       ))}
       {/* Wooden posts */}
       {[-1.5, 1.5].map((x) => (
         <group key={x} position={[x, 0, 0.02]}>
           <mesh position={[0, 0.8, 0]} castShadow>
-            <boxGeometry args={[0.12, 1.6, 0.12]} />
-            <meshStandardMaterial color="#5b4130" roughness={0.72} />
+            <cylinderGeometry args={[0.06, 0.07, 1.6, 20]} />
+            <meshPhysicalMaterial color="#5b4130" roughness={0.5} clearcoat={0.4} />
           </mesh>
-          <mesh position={[0, 1.62, 0]} castShadow>
-            <sphereGeometry args={[0.085, 16, 14]} />
-            <meshStandardMaterial color="#7a5739" roughness={0.5} />
+          <mesh position={[0, 1.65, 0]} castShadow>
+            <sphereGeometry args={[0.085, 24, 18]} />
+            <meshPhysicalMaterial color="#7a5739" roughness={0.38} clearcoat={0.6} />
           </mesh>
         </group>
       ))}
@@ -123,65 +117,34 @@ function Headboard() {
   );
 }
 
+function SoftPillow({ size, color, position, rotation }: {
+  size: [number, number, number];
+  color: string;
+  position: [number, number, number];
+  rotation: [number, number, number];
+}) {
+  const geometry = usePillowGeometry(...size);
+  return (
+    <mesh geometry={geometry} position={position} rotation={rotation} castShadow receiveShadow>
+      <meshStandardMaterial color={color} roughness={0.96} bumpMap={fabricBump()} bumpScale={0.5} />
+    </mesh>
+  );
+}
+
 function Bedding() {
   const { quiltTexture } = useDecorTextures();
+  const quilt = useQuiltGeometry(2.94, 1.72);
   return (
     <group>
-      {/* Quilt */}
-      <mesh position={[BED_X, 0.61, 6.46]} castShadow receiveShadow>
-        <boxGeometry args={[3.04, 0.16, 1.72]} />
-        <meshStandardMaterial map={quiltTexture} roughness={0.96} />
-      </mesh>
-      {/* Quilt drape at the foot */}
-      <mesh position={[BED_X, 0.48, 5.58]} castShadow>
-        <boxGeometry args={[3.04, 0.34, 0.06]} />
-        <meshStandardMaterial map={quiltTexture} roughness={0.96} />
+      <mesh geometry={quilt} position={[BED_X, 0.65, 6.46]} castShadow receiveShadow>
+        <meshStandardMaterial map={quiltTexture} roughness={0.97} bumpMap={fabricBump()} bumpScale={0.5} side={THREE.DoubleSide} />
       </mesh>
       {/* Folded blanket */}
-      <mesh position={[BED_X - 0.1, 0.73, 5.92]} rotation={[0, 0.02, 0]} castShadow>
-        <boxGeometry args={[2.5, 0.12, 0.62]} />
-        <meshStandardMaterial color="#c79c69" roughness={0.94} />
-      </mesh>
-      <mesh position={[BED_X - 0.1, 0.79, 5.92]} rotation={[0, 0.02, 0]} castShadow>
-        <boxGeometry args={[2.5, 0.04, 0.62]} />
-        <meshStandardMaterial color="#e3d6bd" roughness={0.96} />
-      </mesh>
-      {/* Pillows */}
-      <RoundedBox
-        args={[0.76, 0.2, 0.44]}
-        radius={0.08}
-        smoothness={3}
-        position={[BED_X - 0.72, 0.78, 7.18]}
-        rotation={[0.42, 0.05, 0.03]}
-        castShadow
-      >
-        <meshStandardMaterial color="#f3ecdd" roughness={0.95} />
-      </RoundedBox>
-      <RoundedBox
-        args={[0.76, 0.2, 0.44]}
-        radius={0.08}
-        smoothness={3}
-        position={[BED_X + 0.16, 0.78, 7.19]}
-        rotation={[0.46, -0.03, -0.02]}
-        castShadow
-      >
-        <meshStandardMaterial color="#e8dbc4" roughness={0.95} />
-      </RoundedBox>
-      <RoundedBox
-        args={[0.54, 0.17, 0.36]}
-        radius={0.07}
-        smoothness={3}
-        position={[BED_X + 1.02, 0.76, 7.12]}
-        rotation={[0.4, 0.18, 0.12]}
-        castShadow
-      >
-        <meshStandardMaterial color="#cdb7a1" roughness={0.95} />
-      </RoundedBox>
-      {/* One corner turned back, like someone just got up */}
-      <mesh position={[BED_X - 1.05, 0.66, 5.9]} rotation={[0.1, 0.1, 0.16]} castShadow>
-        <boxGeometry args={[0.86, 0.1, 0.9]} />
-        <meshStandardMaterial color="#d3dcc7" roughness={0.96} />
-      </mesh>
+      <SoftPillow size={[2.5, 0.17, 0.62]} color="#c79c69" position={[BED_X - 0.1, 0.75, 5.92]} rotation={[0, 0.02, 0]} />
+      <SoftPillow size={[2.42, 0.07, 0.3]} color="#e9ddc4" position={[BED_X - 0.1, 0.83, 6.02]} rotation={[0, 0.02, 0]} />
+      <SoftPillow size={[0.84, 0.25, 0.52]} color="#f6f0e3" position={[BED_X - 0.72, 0.84, 7.18]} rotation={[0.42, 0.05, 0.03]} />
+      <SoftPillow size={[0.84, 0.25, 0.52]} color="#ecdfc8" position={[BED_X + 0.16, 0.84, 7.19]} rotation={[0.46, -0.03, -0.02]} />
+      <SoftPillow size={[0.56, 0.22, 0.44]} color="#c99a93" position={[BED_X + 1.0, 0.83, 7.08]} rotation={[0.4, 0.18, 0.12]} />
     </group>
   );
 }
@@ -318,10 +281,9 @@ function GiftBox({
         undiscovered={undiscovered}
         beaconOffset={[0, 0.3, -0.08]}
       >
-        <mesh castShadow receiveShadow>
-          <boxGeometry args={[0.32, 0.22, 0.28]} />
+        <RoundedBox args={[0.32, 0.22, 0.28]} radius={0.018} castShadow receiveShadow>
           <meshStandardMaterial color="#efe1ca" roughness={0.82} />
-        </mesh>
+        </RoundedBox>
         {/* Ribbons */}
         <mesh position={[0, 0, 0]}>
           <boxGeometry args={[0.34, 0.225, 0.045]} />
@@ -333,10 +295,9 @@ function GiftBox({
         </mesh>
         {/* Lid + bow */}
         <group ref={lidRef}>
-          <mesh position={[0, 0.13, 0]} castShadow>
-            <boxGeometry args={[0.35, 0.05, 0.31]} />
+          <RoundedBox args={[0.35, 0.05, 0.31]} radius={0.012} position={[0, 0.13, 0]} castShadow receiveShadow>
             <meshStandardMaterial color="#f6ead6" roughness={0.82} />
-          </mesh>
+          </RoundedBox>
           <mesh position={[0, 0.13, 0]} castShadow>
             <boxGeometry args={[0.36, 0.055, 0.05]} />
             <meshStandardMaterial color="#b4696a" roughness={0.7} />
@@ -430,36 +391,65 @@ function PlushBunny({
       label="Sapa kelinci penjaga kasur"
       onActivate={onTouch}
       position={[-0.32, 0.7, 6.98]}
-      rotation={[0, 0.4, 0]}
+      rotation={[0, Math.PI + 0.4, 0]}
       labelOffset={[0, 0.62, 0]}
       undiscovered={undiscovered}
       beaconOffset={[0, 0.56, 0]}
     >
       <group ref={bunnyRef}>
-        <mesh position={[0, 0.1, 0]} scale={[0.13, 0.14, 0.11]} castShadow>
-          <sphereGeometry args={[1, 16, 14]} />
-          <meshStandardMaterial color="#e9dcc8" roughness={0.98} />
-        </mesh>
-        <mesh position={[0, 0.29, 0.01]} castShadow>
-          <sphereGeometry args={[0.1, 16, 14]} />
-          <meshStandardMaterial color="#efe4d2" roughness={0.98} />
-        </mesh>
-        {[-0.05, 0.05].map((x, index) => (
-          <mesh key={x} position={[x, 0.43, -0.01]} rotation={[0, 0, index === 0 ? 0.14 : -0.14]} castShadow>
-            <capsuleGeometry args={[0.028, 0.11, 6, 10]} />
-            <meshStandardMaterial color="#efe4d2" roughness={0.98} />
+        {(
+          [
+            // position, scale, colour
+            [[0, 0.11, 0], [0.13, 0.145, 0.115], '#e9dcc8'],
+            [[0, 0.105, 0.07], [0.08, 0.095, 0.058], '#f8f0e2'],
+            [[0, 0.3, 0.01], [0.108, 0.1, 0.098], '#efe4d2'],
+            [[-0.035, 0.272, 0.09], [0.044, 0.034, 0.032], '#f8f0e2'],
+            [[0.035, 0.272, 0.09], [0.044, 0.034, 0.032], '#f8f0e2'],
+            [[-0.12, 0.13, 0.04], [0.038, 0.082, 0.042], '#e9dcc8'],
+            [[0.12, 0.13, 0.04], [0.038, 0.082, 0.042], '#e9dcc8'],
+            [[-0.085, 0.025, 0.1], [0.055, 0.036, 0.085], '#efe4d2'],
+            [[0.085, 0.025, 0.1], [0.055, 0.036, 0.085], '#efe4d2'],
+            [[0, 0.09, -0.115], [0.048, 0.048, 0.048], '#fbf6ec'],
+          ] as [[number, number, number], [number, number, number], string][]
+        ).map(([position, scale, color], index) => (
+          <mesh key={index} position={position} scale={scale} castShadow receiveShadow>
+            <sphereGeometry args={[1, 28, 22]} />
+            <meshPhysicalMaterial color={color} roughness={1} sheen={1} sheenColor="#fff6e6" sheenRoughness={0.7} bumpMap={fabricBump()} bumpScale={1.4} />
           </mesh>
         ))}
-        {[-0.04, 0.04].map((x) => (
-          <mesh key={x} position={[x, 0.31, 0.08]}>
-            <sphereGeometry args={[0.014, 8, 8]} />
-            <meshStandardMaterial color="#4a3a2c" roughness={0.6} />
+        {[-0.052, 0.052].map((x) => (
+          <group key={x} position={[x, 0.45, -0.01]} rotation={[0, 0, x < 0 ? 0.16 : -0.24]}>
+            <mesh scale={[1, 1, 0.55]} castShadow>
+              <capsuleGeometry args={[0.032, 0.12, 8, 18]} />
+              <meshPhysicalMaterial color="#efe4d2" roughness={1} sheen={1} sheenColor="#fff6e6" />
+            </mesh>
+            <mesh position={[0, 0, 0.015]} scale={[1, 1, 0.3]}>
+              <capsuleGeometry args={[0.017, 0.105, 6, 14]} />
+              <meshStandardMaterial color="#e3aca6" roughness={0.9} />
+            </mesh>
+          </group>
+        ))}
+        {[-0.038, 0.038].map((x) => (
+          <mesh key={x} position={[x, 0.32, 0.098]}>
+            <sphereGeometry args={[0.013, 16, 14]} />
+            <meshPhysicalMaterial color="#241a14" roughness={0.08} clearcoat={1} />
           </mesh>
         ))}
-        <mesh position={[0, 0.27, 0.1]}>
-          <sphereGeometry args={[0.012, 8, 8]} />
-          <meshStandardMaterial color="#c98f86" roughness={0.7} />
+        <mesh position={[0, 0.288, 0.124]}>
+          <sphereGeometry args={[0.012, 14, 12]} />
+          <meshStandardMaterial color="#c98f86" roughness={0.45} />
         </mesh>
+        {/* Neck ribbon */}
+        <mesh position={[0, 0.213, 0.01]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.075, 0.011, 10, 36]} />
+          <meshPhysicalMaterial color="#a8474f" roughness={0.5} sheen={0.8} />
+        </mesh>
+        {[-0.028, 0.028].map((x) => (
+          <mesh key={x} position={[x, 0.208, 0.094]} rotation={[0, 0, x < 0 ? -Math.PI / 2 : Math.PI / 2]}>
+            <coneGeometry args={[0.025, 0.05, 14]} />
+            <meshPhysicalMaterial color="#a8474f" roughness={0.5} sheen={0.8} />
+          </mesh>
+        ))}
       </group>
     </Hotspot>
   );
@@ -569,12 +559,11 @@ function Slippers() {
     <group position={[2.45, 0, 6.86]}>
       {[-0.09, 0.09].map((offset, index) => (
         <group key={offset} position={[offset, 0.03, index * 0.05]} rotation={[0, index === 0 ? 0.2 : -0.15, 0]}>
-          <mesh castShadow>
-            <boxGeometry args={[0.12, 0.05, 0.26]} />
+          <RoundedBox args={[0.13, 0.055, 0.27]} radius={0.027} castShadow>
             <meshStandardMaterial color={index === 0 ? '#d9a6a2' : '#b9c4ae'} roughness={0.95} />
-          </mesh>
-          <mesh position={[0, 0.03, -0.06]} castShadow>
-            <boxGeometry args={[0.12, 0.045, 0.12]} />
+          </RoundedBox>
+          <mesh position={[0, 0.026, -0.055]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1.1, 0.6]} castShadow>
+            <capsuleGeometry args={[0.065, 0.03, 8, 20]} />
             <meshStandardMaterial color={index === 0 ? '#e8c9c4' : '#c9d2bf'} roughness={0.95} />
           </mesh>
         </group>

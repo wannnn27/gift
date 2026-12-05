@@ -37,7 +37,23 @@ export default function ModalShell({ title, eyebrow, onClose, children, classNam
 
   return (
     <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className={`modal-panel ${className}`} role="dialog" aria-modal="true" aria-label={title}>
+      <section
+        className={`modal-panel ${className}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onPointerMove={event => {
+          if (event.pointerType !== 'mouse') return;
+          const panel = event.currentTarget;
+          const box = panel.getBoundingClientRect();
+          panel.style.setProperty('--tilt-y', `${((event.clientX - box.left) / box.width - 0.5) * 3}deg`);
+          panel.style.setProperty('--tilt-x', `${(0.5 - (event.clientY - box.top) / box.height) * 3}deg`);
+        }}
+        onPointerLeave={event => {
+          event.currentTarget.style.removeProperty('--tilt-x');
+          event.currentTarget.style.removeProperty('--tilt-y');
+        }}
+      >
         <header className="modal-heading">
           <div>
             {eyebrow && <div className="modal-eyebrow">{eyebrow}</div>}

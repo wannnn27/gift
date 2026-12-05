@@ -1,8 +1,10 @@
+import { RoundedBox } from '@react-three/drei';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { type MomentId, type RoomVisualState } from '../../data/roomLayout';
 import { useDecorTextures } from './decorTextures';
+import { fabricBump } from '../realism';
 import Hotspot from './Hotspot';
 
 type Props = {
@@ -152,15 +154,22 @@ function BookRun({ level, startZ, endZ, seed }: { level: number; startZ: number;
   return (
     <group>
       {books.map((book, index) => (
-        <mesh
-          key={index}
-          position={[3.89, level + book.height / 2, book.z]}
-          rotation={[0, 0, book.lean]}
-          castShadow
-        >
-          <boxGeometry args={[book.depth, book.height, book.width]} />
-          <meshStandardMaterial color={book.color} roughness={0.86} />
-        </mesh>
+        <group key={index} position={[3.89, level + book.height / 2, book.z]} rotation={[0, 0, book.lean]}>
+          <RoundedBox args={[book.depth, book.height, book.width]} radius={0.008} smoothness={2} castShadow receiveShadow>
+            <meshStandardMaterial color={book.color} roughness={0.72} bumpMap={fabricBump()} bumpScale={0.35} />
+          </RoundedBox>
+          {/* Paper block peeking out on top, gilt bands on the spine */}
+          <mesh position={[0.006, book.height / 2 + 0.0015, 0]}>
+            <boxGeometry args={[book.depth - 0.024, 0.003, book.width - 0.01]} />
+            <meshStandardMaterial color="#efe3c8" roughness={0.95} />
+          </mesh>
+          {(index % 3 === 0 ? [0.34, -0.34] : [0.3, 0.22]).map((offset) => (
+            <mesh key={offset} position={[-book.depth / 2 - 0.0012, book.height * offset, 0]}>
+              <boxGeometry args={[0.002, 0.008, book.width - 0.006]} />
+              <meshStandardMaterial color="#d9b56a" metalness={0.8} roughness={0.32} />
+            </mesh>
+          ))}
+        </group>
       ))}
     </group>
   );
@@ -181,10 +190,15 @@ function BookStack({ level, z, seed }: { level: number; z: number; seed: number 
   return (
     <group position={[3.86, 0, z]}>
       {books.map((book, index) => (
-        <mesh key={index} position={[0, book.y, 0]} rotation={[0, book.rotate, 0]} castShadow>
-          <boxGeometry args={[0.24, book.height, book.width]} />
-          <meshStandardMaterial color={book.color} roughness={0.88} />
-        </mesh>
+        <group key={index} position={[0, book.y, 0]} rotation={[0, book.rotate, 0]}>
+          <RoundedBox args={[0.24, book.height, book.width]} radius={0.008} smoothness={2} castShadow>
+            <meshStandardMaterial color={book.color} roughness={0.74} bumpMap={fabricBump()} bumpScale={0.35} />
+          </RoundedBox>
+          <mesh position={[-0.004, 0, 0]}>
+            <boxGeometry args={[0.236, book.height - 0.014, book.width + 0.002]} />
+            <meshStandardMaterial color="#efe3c8" roughness={0.95} />
+          </mesh>
+        </group>
       ))}
     </group>
   );

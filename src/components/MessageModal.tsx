@@ -1,7 +1,17 @@
-import { Gift, Heart, Mail, Sparkles, StickyNote } from 'lucide-react';
+import { Armchair, Coffee, Gamepad2, Gift, Globe2, Heart, Mail, Rabbit, Sparkles, StickyNote } from 'lucide-react';
 import ModalShell from './ModalShell';
 
-export type MessageKind = 'surprise' | 'note' | 'gift' | 'hidden' | 'mirror';
+export type MessageKind =
+  | 'surprise'
+  | 'note'
+  | 'gift'
+  | 'hidden'
+  | 'mirror'
+  | 'tea'
+  | 'handheld'
+  | 'windowSeat'
+  | 'globe'
+  | 'bunny';
 
 type Props = { kind: MessageKind; message: string; onClose: () => void };
 
@@ -48,6 +58,46 @@ const COPY: Record<
     footer: 'Pintunya tidak dikunci.',
     icon: Sparkles,
     className: 'mirror-note',
+  },
+  tea: {
+    title: 'Secangkir teh',
+    eyebrow: 'MASIH HANGAT',
+    signoff: '— diseduh pelan untukmu',
+    footer: 'Minum dulu, ceritanya tidak ke mana-mana.',
+    icon: Coffee,
+    className: 'tea-note',
+  },
+  handheld: {
+    title: 'Konsol genggam',
+    eyebrow: 'PLAYER 1 DAN PLAYER 2',
+    signoff: '— teman mainmu',
+    footer: 'Tombol ulang selalu tersedia.',
+    icon: Gamepad2,
+    className: 'handheld-note',
+  },
+  windowSeat: {
+    title: 'Bangku jendela',
+    eyebrow: 'DUDUK SEBENTAR',
+    signoff: '— dari sebelah kursimu',
+    footer: 'Langitnya bisa ditunggu.',
+    icon: Armchair,
+    className: 'window-note',
+  },
+  globe: {
+    title: 'Bola dunia',
+    eyebrow: 'TEMPAT BERIKUTNYA',
+    signoff: '— teman perjalananmu',
+    footer: 'Putar lagi kapan saja.',
+    icon: Globe2,
+    className: 'globe-note',
+  },
+  bunny: {
+    title: 'Kelinci penjaga',
+    eyebrow: 'PESAN DARI KASUR',
+    signoff: '— si penjaga selimut',
+    footer: 'Selamat beristirahat.',
+    icon: Rabbit,
+    className: 'bunny-note',
   },
 };
 

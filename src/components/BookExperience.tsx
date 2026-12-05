@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Check, Disc3, Feather, Images, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, Clock, Disc3, Feather, Images, Plus, Trash2, X } from 'lucide-react';
 import ModalShell from './ModalShell';
 import giftConfig, { type MemoryCassette, type MemoryPhoto, type PersonalNote } from '../data/giftConfig';
 import { playSound } from '../utils/playSound';
@@ -14,9 +14,17 @@ type Props = {
 
 type SpreadMeta =
   | { kind: 'intro'; left: string; right: string }
+  | { kind: 'timeline'; left: string; right: string }
   | { kind: 'photos'; pageIndex: number; left: string; right: string }
   | { kind: 'notes'; left: string; right: string }
   | { kind: 'closing'; left: string; right: string };
+
+const TIMELINE_CHAPTERS = [
+  { phase: '01 · Rasa Ingin Tahu', title: 'Amplop yang belum dibuka', desc: 'Semua cerita dimulai dari satu lipatan kertas dan secuil keberanian.' },
+  { phase: '02 · Kelopak Mekar', title: 'Bunga di ambang pintu', desc: 'Hal-hal kecil yang dirawat pelan-pelan tumbuh menjadi hangat.' },
+  { phase: '03 · Sudut Tenang', title: 'Meja, jendela, dan rak', desc: 'Setiap benda menyimpan jejak tawa, teh hangat, dan senja yang berganti.' },
+  { phase: '04 · Pulang', title: 'Teras di bawah bintang', desc: 'Di ujung perjalanan, selalu ada langit malam dan pintu yang terbuka.' },
+];
 
 function readNotes(): PersonalNote[] {
   try {
@@ -65,13 +73,16 @@ function BookPhoto({ photo, onClick }: { photo: MemoryPhoto; onClick: () => void
 export default function BookExperience({ photos, cassettes, onOpenPhoto, onPlayCassette, onClose }: Props) {
   const photoSpreadCount = Math.max(1, Math.ceil(photos.length / 4));
   const spreads = useMemo<SpreadMeta[]>(() => {
-    const list: SpreadMeta[] = [{ kind: 'intro', left: 'UNTUKMU', right: 'AWAL CERITA' }];
+    const list: SpreadMeta[] = [
+      { kind: 'intro', left: 'UNTUKMU', right: 'AWAL CERITA' },
+      { kind: 'timeline', left: 'GARIS WAKTU', right: 'JEJAK FOTO KITA' },
+    ];
     for (let i = 0; i < photoSpreadCount; i++) {
       list.push({
         kind: 'photos',
         pageIndex: i,
         left: i === 0 ? 'FOTO-FOTO' : `FOTO-FOTO (${i * 4 + 1}–${Math.min(photos.length, (i + 1) * 4)})`,
-        right: i === 0 ? 'KENANGAN LAIN' : 'GALERI PENUH',
+        right: i === 0 ? 'KASET KENANGAN' : 'GALERI PENUH',
       });
     }
     list.push({ kind: 'notes', left: 'CATATAN KECIL', right: 'TULISAN DARIMU' });
@@ -171,6 +182,21 @@ export default function BookExperience({ photos, cassettes, onOpenPhoto, onPlayC
         <div className="book-page-date">KUMPULAN HAL-HAL KECIL</div>
       </div>
     );
+    if (currentMeta.kind === 'timeline') return (
+      <div className="book-page-inner">
+        <span className="book-page-kicker">{currentMeta.left}</span>
+        <p className="book-page-smallcopy">Babak demi babak yang membawa kita sampai di sini.</p>
+        <ol className="book-timeline-list">
+          {TIMELINE_CHAPTERS.map((ch) => (
+            <li key={ch.phase}>
+              <span><Clock size={11} /> {ch.phase}</span>
+              <strong>{ch.title}</strong>
+              <p>{ch.desc}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
     if (currentMeta.kind === 'photos') {
       const start = currentMeta.pageIndex * 4;
       const slice = photos.slice(start, start + 4);
@@ -242,7 +268,29 @@ export default function BookExperience({ photos, cassettes, onOpenPhoto, onPlayC
         <h3>Cerita kecil yang kusimpan.</h3>
         <p>{giftConfig.book.introduction}</p>
         <div className="book-page-rule" />
-        <small>Di halaman berikutnya, ada {photos.length} foto dan kenangan yang ingin kubagi.</small>
+        <small>Di halaman berikutnya, ada garis waktu kita serta {photos.length} foto yang ingin kubagi.</small>
+      </div>
+    );
+    if (currentMeta.kind === 'timeline') return (
+      <div className="book-page-inner">
+        <span className="book-page-kicker">{currentMeta.right}</span>
+        <p className="book-page-smallcopy">Klik momen mana saja untuk membukanya dalam ukuran penuh.</p>
+        <div className="book-timeline-photos">
+          {photos.slice(0, 5).map((photo, idx) => (
+            <button
+              key={`${photo.src}-${idx}`}
+              type="button"
+              className="book-timeline-photo-row"
+              onClick={() => onOpenPhoto(idx)}
+            >
+              <span>{String(idx + 1).padStart(2, '0')}</span>
+              <div>
+                <strong>{photo.caption}</strong>
+                <small>{photo.date || 'Kenangan kita'}</small>
+              </div>
+            </button>
+          ))}
+        </div>
       </div>
     );
     if (currentMeta.kind === 'photos') {
@@ -270,7 +318,7 @@ export default function BookExperience({ photos, cassettes, onOpenPhoto, onPlayC
               </button>
             ))}
             <small className="page-hint">
-              Klik kaset di atas atau seret kaset di meja sebelah kiri pemutar menuju layarnya.
+              Klik kaset di atas atau seret kaset di meja menuju pemutar portabel.
             </small>
           </div>
         );
