@@ -3,9 +3,11 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ROOM, type RoomZoneId } from '../data/roomLayout';
 import { BODY_RADIUS, STAND_SPOTS, isWalkable, nearestZone } from './collision';
+import Character, { type CharacterRig } from './Character';
 import { interactables, setPrompt, walkInput, type Interactable } from './walkStore';
 
 const SPEED = 1.9;
+const RUN = 1.7;
 const REACH = 2.3;
 
 const MOVE_KEYS: Record<string, [number, number]> = {
@@ -22,15 +24,14 @@ type Props = {
   fov: number;
   propDraggingRef: MutableRefObject<boolean>;
   onZoneChange: (zone: RoomZoneId) => void;
+  doorOpen: boolean;
 };
 
 /** A small doll-like explorer with a follow camera, collisions and reach-to-interact. */
-export default function Walker({ zone, resetToken, paused, fov, propDraggingRef, onZoneChange }: Props) {
+export default function Walker({ zone, resetToken, paused, fov, propDraggingRef, onZoneChange, doorOpen }: Props) {
   const { camera, gl } = useThree();
   const body = useRef<THREE.Group>(null);
-  const torso = useRef<THREE.Group>(null);
-  const legs = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)];
-  const arms = [useRef<THREE.Group>(null), useRef<THREE.Group>(null)];
+  const rig = useRef<CharacterRig>(null);
   const marker = useRef<THREE.Mesh>(null);
 
   const state = useRef({
@@ -70,6 +71,7 @@ export default function Walker({ zone, resetToken, paused, fov, propDraggingRef,
     const down = (event: KeyboardEvent) => {
       if (pausedRef.current || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
       const key = event.key.toLowerCase();
+      if (key === 'shift') keys.current.add(key);
       if (MOVE_KEYS[key]) {
         event.preventDefault();
         keys.current.add(key);
@@ -126,6 +128,7 @@ export default function Walker({ zone, resetToken, paused, fov, propDraggingRef,
     let inputX = walkInput.x;
     let inputY = walkInput.y;
     keys.current.forEach((key) => {
+      if (!MOVE_KEYS[key]) return;
       inputX += MOVE_KEYS[key][0];
       inputY += MOVE_KEYS[key][1];
     });
@@ -154,14 +157,14 @@ export default function Walker({ zone, resetToken, paused, fov, propDraggingRef,
     let walked = 0;
     const length = Math.hypot(moveX, moveZ);
     if (strength > 0.05 && length > 0.001) {
-      const step = SPEED * strength * dt;
+      const step = SPEED * strength * dt * (keys.current.has('shift') ? RUN : 1);
       const nx = s.x + (moveX / length) * step;
       const nz = s.z + (moveZ / length) * step;
       // Slide along furniture instead of stopping dead.
       const beforeX = s.x;
       const beforeZ = s.z;
-      if (isWalkable(nx, s.z)) s.x = nx;
-      if (isWalkable(s.x, nz)) s.z = nz;
+      if (isWalkable(nx, s.z, doorOpen)) s.x = nx;
+      if (isWalkable(s.x, nz, doorOpen)) s.z = nz;
       walked = Math.hypot(s.x - beforeX, s.z - beforeZ);
       if (walked < step * 0.1) s.destination = null;
       const targetFace = Math.atan2(moveX, -moveZ);
@@ -179,17 +182,8 @@ export default function Walker({ zone, resetToken, paused, fov, propDraggingRef,
     s.stride += walked * 7.5;
     const swing = moving ? Math.sin(s.stride) * 0.7 : 0;
     s.reach = Math.max(0, s.reach - dt * 2.2);
-    legs.forEach((leg, i) => {
-      if (leg.current) leg.current.rotation.x = THREE.MathUtils.damp(leg.current.rotation.x, i ? -swing : swing, 18, dt);
-    });
-    arms.forEach((arm, i) => {
-      if (!arm.current) return;
-      const reaching = i === 1 ? Math.sin(s.reach * Math.PI) * 1.9 : 0;
-      arm.current.rotation.x = THREE.MathUtils.damp(arm.current.rotation.x, (i ? swing : -swing) * 0.8 - reaching, 18, dt);
-    });
-    if (torso.current) {
-      torso.current.position.y = moving ? Math.abs(Math.cos(s.stride)) * 0.025 : Math.sin(clock.elapsedTime * 1.8) * 0.006;
-    }
+    const bob = moving ? Math.abs(Math.cos(s.stride)) * 0.025 : Math.sin(clock.elapsedTime * 1.8) * 0.006;
+    rig.current?.pose(swing, s.reach, bob, clock.elapsedTime, dt);
     if (body.current) {
       body.current.position.set(s.x, 0, s.z);
       body.current.rotation.y = Math.PI - s.face;
@@ -204,6 +198,8 @@ export default function Walker({ zone, resetToken, paused, fov, propDraggingRef,
       const dz = vectors.point.z - s.z;
       const distance = Math.hypot(dx, dz);
       if (distance > REACH) return;
+      // No reaching through the front wall.
+      if ((vectors.point.z > ROOM.frontZ + 0.1) !== (s.z > ROOM.frontZ)) return;
       const facing = distance > 0.001 ? (dx * Math.sin(s.face) - dz * Math.cos(s.face)) / distance : 1;
       if (facing < 0.15) return;
       candidates.push({ item, score: distance + (1 - facing) * 2.4, x: vectors.point.x, y: vectors.point.y, z: vectors.point.z });
@@ -236,19 +232,31 @@ export default function Walker({ zone, resetToken, paused, fov, propDraggingRef,
 
     // ── Follow camera, kept inside the walls ──
     const distance = 2.5;
+    const outside = s.z > ROOM.frontZ;
     const goal = vectors.goal.set(
       s.x - Math.sin(s.yaw) * distance,
-      2.25 + s.pitch,
+      (outside ? 1.85 : 2.25) + s.pitch,
       s.z + Math.cos(s.yaw) * distance
     );
-    goal.x = THREE.MathUtils.clamp(goal.x, -ROOM.halfWidth + 0.2, ROOM.halfWidth - 0.2);
-    goal.z = THREE.MathUtils.clamp(goal.z, 0, ROOM.frontZ - 0.2);
-    // Squeezed against a wall: rise so the character stays in view.
-    const lost = distance - Math.hypot(goal.x - s.x, goal.z - s.z);
-    goal.y = Math.min(3.5, goal.y + Math.max(0, lost) * 0.45);
+    const doorX = (ROOM.door.x0 + ROOM.door.x1) / 2;
+    if (outside && s.z < 10 && forwardZ > 0.5) {
+      // Just stepped out: stay back and look through the doorway.
+      if (goal.z < ROOM.frontZ + 0.35) {
+        goal.x = THREE.MathUtils.clamp(goal.x, doorX - 0.2, doorX + 0.2);
+        goal.y = Math.min(goal.y, 1.95);
+      }
+    } else {
+      goal.x = THREE.MathUtils.clamp(goal.x, -ROOM.halfWidth + 0.2, outside ? 1.35 : ROOM.halfWidth - 0.2);
+      goal.z = outside
+        ? THREE.MathUtils.clamp(goal.z, ROOM.frontZ + 0.3, 13)
+        : THREE.MathUtils.clamp(goal.z, 0, ROOM.frontZ - 0.2);
+      // Squeezed against a wall: rise so the character stays in view.
+      const lost = distance - Math.hypot(goal.x - s.x, goal.z - s.z);
+      goal.y = Math.min(3.5, goal.y + Math.max(0, lost) * (outside ? 0.25 : 0.45));
+    }
 
     camera.position.lerp(goal, Math.min(1, dt * 6));
-    vectors.look.set(s.x + Math.sin(s.yaw) * 0.55, 1.08 - s.pitch * 0.35, s.z - Math.cos(s.yaw) * 0.55);
+    vectors.look.set(s.x + Math.sin(s.yaw) * 0.55, (outside ? 1.5 : 1.08) - s.pitch * (outside ? 1.6 : 0.35), s.z - Math.cos(s.yaw) * 0.55);
     vectors.lookAt.lerp(vectors.look, vectors.lookAt.lengthSq() ? Math.min(1, dt * 10) : 1);
     camera.lookAt(vectors.lookAt);
 
@@ -261,20 +269,14 @@ export default function Walker({ zone, resetToken, paused, fov, propDraggingRef,
     if (event.delta > 6 || pausedRef.current) return;
     state.current.destination = {
       x: THREE.MathUtils.clamp(event.point.x, -ROOM.halfWidth + BODY_RADIUS, ROOM.halfWidth - BODY_RADIUS),
-      z: Math.min(event.point.z, ROOM.frontZ - BODY_RADIUS),
+      z: Math.min(event.point.z, doorOpen ? 11.5 : ROOM.frontZ - BODY_RADIUS),
     };
   };
 
-  const skin = '#eec3a0';
-  const hair = '#3b2519';
-  const shirt = '#4f7a5c';
-  const pants = '#3d4657';
-  const cloth = (color: string) => <meshPhysicalMaterial color={color} roughness={0.85} sheen={0.6} sheenColor="#ffffff" sheenRoughness={0.8} />;
-
   return (
     <>
-      <mesh position={[0, 0.02, 4]} rotation={[-Math.PI / 2, 0, 0]} onClick={walkTo}>
-        <planeGeometry args={[ROOM.halfWidth * 2, 10]} />
+      <mesh position={[0, 0.02, 6]} rotation={[-Math.PI / 2, 0, 0]} onClick={walkTo}>
+        <planeGeometry args={[ROOM.halfWidth * 2, 14]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
@@ -283,71 +285,8 @@ export default function Walker({ zone, resetToken, paused, fov, propDraggingRef,
         <meshBasicMaterial color="#ffd76a" />
       </mesh>
 
-      {/* The model faces +z */}
       <group ref={body}>
-        {[-0.095, 0.095].map((x, i) => (
-          <group key={x} ref={legs[i]} position={[x, 0.55, 0]}>
-            <mesh position={[0, -0.23, 0]} castShadow>
-              <capsuleGeometry args={[0.07, 0.32, 8, 16]} />
-              {cloth(pants)}
-            </mesh>
-            <mesh position={[0, -0.495, 0.035]} scale={[1, 0.65, 1.45]} castShadow>
-              <sphereGeometry args={[0.082, 20, 16]} />
-              <meshPhysicalMaterial color="#e9e1d4" roughness={0.45} clearcoat={0.5} />
-            </mesh>
-          </group>
-        ))}
-        <group ref={torso}>
-          <mesh position={[0, 0.76, 0]} scale={[1, 1, 0.74]} castShadow>
-            <capsuleGeometry args={[0.18, 0.2, 10, 24]} />
-            {cloth(shirt)}
-          </mesh>
-          {[-0.22, 0.22].map((x, i) => (
-            <group key={x} ref={arms[i]} position={[x, 0.9, 0]} rotation={[0, 0, x < 0 ? -0.12 : 0.12]}>
-              <mesh position={[0, -0.14, 0]} castShadow>
-                <capsuleGeometry args={[0.055, 0.22, 8, 14]} />
-                {cloth(shirt)}
-              </mesh>
-              <mesh position={[0, -0.32, 0]} castShadow>
-                <sphereGeometry args={[0.052, 16, 14]} />
-                <meshStandardMaterial color={skin} roughness={0.7} />
-              </mesh>
-            </group>
-          ))}
-          <group position={[0, 1.21, 0]}>
-            <mesh castShadow>
-              <sphereGeometry args={[0.21, 32, 28]} />
-              <meshStandardMaterial color={skin} roughness={0.7} />
-            </mesh>
-            {/* Hair: cap tipped back, plus a soft fringe */}
-            <mesh position={[0, 0.02, -0.012]} rotation={[-0.5, 0, 0]} castShadow>
-              <sphereGeometry args={[0.228, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
-              <meshPhysicalMaterial color={hair} roughness={0.55} sheen={1} sheenColor="#9a6a48" side={THREE.DoubleSide} />
-            </mesh>
-            {[-0.1, 0, 0.1].map((x) => (
-              <mesh key={x} position={[x, 0.135, 0.155]} rotation={[0, 0, -x * 2]} scale={[1.25, 0.7, 0.7]}>
-                <sphereGeometry args={[0.062, 18, 14]} />
-                <meshStandardMaterial color={hair} roughness={0.6} />
-              </mesh>
-            ))}
-            {[-0.075, 0.075].map((x) => (
-              <group key={x}>
-                <mesh position={[x, 0.01, 0.197]}>
-                  <sphereGeometry args={[0.023, 16, 14]} />
-                  <meshPhysicalMaterial color="#241812" roughness={0.1} clearcoat={1} />
-                </mesh>
-                <mesh position={[x * 1.45, -0.05, 0.178]} scale={[1, 0.6, 0.3]}>
-                  <sphereGeometry args={[0.036, 14, 12]} />
-                  <meshStandardMaterial color="#e5948a" roughness={0.8} />
-                </mesh>
-              </group>
-            ))}
-            <mesh position={[0, -0.062, 0.195]} rotation={[0, 0, Math.PI]}>
-              <torusGeometry args={[0.032, 0.006, 8, 18, Math.PI]} />
-              <meshStandardMaterial color="#9b4a45" roughness={0.6} />
-            </mesh>
-          </group>
-        </group>
+        <Character ref={rig} />
       </group>
     </>
   );

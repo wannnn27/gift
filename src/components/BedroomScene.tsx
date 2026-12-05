@@ -14,6 +14,7 @@ import RoomCameraRig from './room/RoomCameraRig';
 import Hotspot from './room/Hotspot';
 import { useDecorTextures } from './room/decorTextures';
 import Walker from '../walk/Walker';
+import Terrace from '../walk/Terrace';
 import Interactable from '../walk/Interactable';
 import { StudioEnvironment, useLathe, useTube } from './realism';
 
@@ -2231,13 +2232,16 @@ function RoomLighting({ zone, lampOn }: { zone: RoomZoneId; lampOn: boolean }) {
   );
 }
 
-function SceneContents(props: SceneProps & { propDraggingRef: MutableRefObject<boolean> }) {
+function SceneContents(
+  props: SceneProps & { propDraggingRef: MutableRefObject<boolean>; doorOpen: boolean; onToggleDoor: () => void }
+) {
   const cassetteSlotRef = useRef<THREE.Mesh>(null);
   const playerScreenRef = useRef<THREE.Mesh>(null);
   const [isDraggingCassette, setIsDraggingCassette] = useState(false);
   const [isHoveringSlot, setIsHoveringSlot] = useState(false);
   const memoryTextures = useMemoryTextures(props.photos);
   const discoveredSet = useMemo(() => new Set<MomentId>(props.discovered), [props.discovered]);
+
 
   return (
     <>
@@ -2329,9 +2333,10 @@ function SceneContents(props: SceneProps & { propDraggingRef: MutableRefObject<b
         onTouchBunny={props.onTouchBunny}
       />
       <DoorZone
-        state={props.roomState}
+        state={{ ...props.roomState, doorOpen: props.doorOpen }}
         discovered={discoveredSet}
-        onOpenDoor={props.onOpenDoor}
+        onOpenDoor={props.walking ? props.onToggleDoor : props.onOpenDoor}
+        walking={props.walking}
         onTakeKeys={props.onTakeKeys}
         onLookMirror={props.onLookMirror}
       />
@@ -2357,6 +2362,9 @@ function SceneContents(props: SceneProps & { propDraggingRef: MutableRefObject<b
 }
 
 export default function BedroomScene(props: SceneProps) {
+  // In walk mode the door really swings open so the character can step outside.
+  const [walkDoor, setWalkDoor] = useState(false);
+  const doorOpen = props.walking ? walkDoor : Boolean(props.roomState.doorOpen);
   const propDraggingRef = useRef(false);
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 700
@@ -2387,6 +2395,7 @@ export default function BedroomScene(props: SceneProps) {
       }}
       onCreated={({ camera }) => camera.lookAt(0, 1.05, -0.9)}
     >
+      {props.walking && doorOpen && <Terrace onStargaze={props.onOpenDoor} />}
       {props.walking ? (
         <Walker
           zone={props.zone}
@@ -2395,6 +2404,7 @@ export default function BedroomScene(props: SceneProps) {
           fov={isMobile ? 68 : 55}
           propDraggingRef={propDraggingRef}
           onZoneChange={props.onWalkZone}
+          doorOpen={doorOpen}
         />
       ) : (
         <RoomCameraRig
@@ -2404,7 +2414,12 @@ export default function BedroomScene(props: SceneProps) {
           propDraggingRef={propDraggingRef}
         />
       )}
-      <SceneContents {...props} propDraggingRef={propDraggingRef} />
+      <SceneContents
+        {...props}
+        propDraggingRef={propDraggingRef}
+        doorOpen={doorOpen}
+        onToggleDoor={() => setWalkDoor((open) => !open)}
+      />
     </Canvas>
   );
 }

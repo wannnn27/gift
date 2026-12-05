@@ -11,6 +11,7 @@ type Props = {
   onOpenDoor: () => void;
   onTakeKeys: () => void;
   onLookMirror: () => void;
+  walking?: boolean;
 };
 
 const { x0, x1, height } = ROOM.door;
@@ -44,12 +45,12 @@ function useSignTexture() {
  * The entry corner: the front door, a console with keys, a round mirror and the
  * coat hooks. Opening the door ends the visit with the farewell letter.
  */
-export default function DoorZone({ state, discovered, onOpenDoor, onTakeKeys, onLookMirror }: Props) {
+export default function DoorZone({ state, discovered, onOpenDoor, onTakeKeys, onLookMirror, walking }: Props) {
   return (
     <group>
       <DoorFrame />
-      <Door open={state.doorOpen} undiscovered={!discovered.has('door-farewell')} onOpen={onOpenDoor} />
-      <HallwayGlow on={state.doorOpen} />
+      <Door walking={walking} open={state.doorOpen} undiscovered={!discovered.has('door-farewell')} onOpen={onOpenDoor} />
+      {!walking && <HallwayGlow on={state.doorOpen} />}
       <Console
         keysTaken={state.keysTaken}
         undiscovered={!discovered.has('door-keys')}
@@ -86,7 +87,7 @@ function DoorFrame() {
   );
 }
 
-function Door({ open, undiscovered, onOpen }: { open: boolean; undiscovered: boolean; onOpen: () => void }) {
+function Door({ open, undiscovered, onOpen, walking }: { walking?: boolean; open: boolean; undiscovered: boolean; onOpen: () => void }) {
   const doorRef = useRef<THREE.Group>(null);
 
   useFrame((_, delta) => {
@@ -97,7 +98,7 @@ function Door({ open, undiscovered, onOpen }: { open: boolean; undiscovered: boo
   return (
     <group ref={doorRef} position={[x1, 0, FRONT_Z - 0.08]}>
       <Hotspot
-        label={open ? 'Melangkah ke teras malam' : 'Buka pintu menuju teras malam'}
+        label={open ? (walking ? 'Tutup pintu' : 'Melangkah ke teras malam') : 'Buka pintu menuju teras malam'}
         onActivate={onOpen}
         position={[-(x1 - x0) / 2, height / 2, 0]}
         labelOffset={[0, 0.7, 0]}

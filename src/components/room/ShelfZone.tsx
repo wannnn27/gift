@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { type MomentId, type RoomVisualState } from '../../data/roomLayout';
 import { useDecorTextures } from './decorTextures';
 import { fabricBump } from '../realism';
+import Model from '../Model';
 import Hotspot from './Hotspot';
 
 type Props = {
@@ -83,8 +84,8 @@ export default function ShelfZone({
         undiscovered={!discovered.has('shelf-radio')}
         onToggle={onToggleRadio}
       />
-      <Pouf />
-      <FloorPlant />
+      <Model file="SheenChair" height={0.86} position={[2.68, 0, 4.15]} rotation={[0, -Math.PI / 2, 0]} />
+      <Model file="DiffuseTransmissionPlant" height={1.05} position={[3.05, 0, 2.45]} />
       <WallPrints />
       <DriedFlowers />
       <mesh position={[3.0, 2.55, 4.15]}>
@@ -602,71 +603,6 @@ function Radio({ on, undiscovered, onToggle }: { on: boolean; undiscovered: bool
       </mesh>
       {on && <pointLight position={[-0.2, 0.16, 0.06]} color="#ffbd7a" intensity={0.35} distance={1.1} decay={2} />}
     </Hotspot>
-  );
-}
-
-function Pouf() {
-  return (
-    <group position={[2.68, 0, 4.15]}>
-      <mesh position={[0, 0.23, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.34, 0.36, 0.46, 24]} />
-        <meshStandardMaterial color="#7d927a" roughness={0.94} />
-      </mesh>
-      <mesh position={[0, 0.47, 0]} receiveShadow>
-        <cylinderGeometry args={[0.34, 0.34, 0.03, 24]} />
-        <meshStandardMaterial color="#8fa58b" roughness={0.94} />
-      </mesh>
-      {/* Open book left on the pouf */}
-      <group position={[0, 0.5, 0]} rotation={[0, 0.4, 0]}>
-        <mesh position={[-0.09, 0.01, 0]} rotation={[0, 0.12, 0]} castShadow>
-          <boxGeometry args={[0.18, 0.02, 0.24]} />
-          <meshStandardMaterial color="#efe5d2" roughness={0.9} />
-        </mesh>
-        <mesh position={[0.09, 0.01, 0]} rotation={[0, -0.12, 0]} castShadow>
-          <boxGeometry args={[0.18, 0.02, 0.24]} />
-          <meshStandardMaterial color="#efe5d2" roughness={0.9} />
-        </mesh>
-        <mesh position={[0, 0.022, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.02, 0.22]} />
-          <meshStandardMaterial color="#d8cbb4" roughness={1} />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
-function FloorPlant() {
-  const leaves = useMemo(
-    () =>
-      Array.from({ length: 9 }).map((_, i) => {
-        const angle = (i / 9) * Math.PI * 2;
-        const height = 0.55 + (i % 4) * 0.13;
-        return {
-          position: [Math.cos(angle) * 0.12, height, Math.sin(angle) * 0.12] as [number, number, number],
-          rotation: [Math.cos(angle) * 0.7, angle, Math.sin(angle) * 0.7] as [number, number, number],
-          scale: [0.13, 0.3, 0.045] as [number, number, number],
-        };
-      }),
-    []
-  );
-
-  return (
-    <group position={[3.05, 0, 2.45]}>
-      <mesh position={[0, 0.24, 0]} castShadow>
-        <cylinderGeometry args={[0.21, 0.16, 0.48, 18]} />
-        <meshStandardMaterial color="#b98a6a" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.47, 0]}>
-        <cylinderGeometry args={[0.19, 0.19, 0.03, 16]} />
-        <meshStandardMaterial color="#3a2c22" roughness={1} />
-      </mesh>
-      {leaves.map((leaf, index) => (
-        <mesh key={index} position={leaf.position} rotation={leaf.rotation} scale={leaf.scale} castShadow>
-          <sphereGeometry args={[1, 8, 8]} />
-          <meshStandardMaterial color={index % 2 ? '#4f6b49' : '#64805a'} roughness={0.85} />
-        </mesh>
-      ))}
-    </group>
   );
 }
 

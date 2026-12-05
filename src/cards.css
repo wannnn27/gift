@@ -161,3 +161,29 @@
   .walk-toggle { top: 70px; left: 12px; }
   .walk-prompt { bottom: 250px; }
 }
+
+/* The corner side panel is retired */
+.zone-sheet { display: none !important; }
+
+/* No decorative stock icons */
+svg.lucide-sparkles, svg.lucide-heart, svg.lucide-feather, svg.lucide-flower2,
+.hud-pill svg, .zone-rail-button svg, .journal-modal li svg, .moment-toast-icon, .terrace-star-core svg { display: none !important; }
+.terrace-star-core::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.zone-rail-list { counter-reset: corner; }
+.zone-rail-button::before { counter-increment: corner; content: counter(corner, upper-roman); font: 600 italic 13px var(--font-display); opacity: .7; }
+
+/* Message cards: a letterpress card with a wax seal instead of an icon */
+.message-icon { position: relative; width: 62px; height: 62px; margin: 0 auto 10px; border-radius: 47% 53% 50% 50% / 52% 46% 54% 48%; background: radial-gradient(circle at 34% 28%, #d4796d, #96393c 62%, #6a2328); box-shadow: 0 6px 12px rgba(70, 24, 20, .38), inset 0 2px 3px rgba(255,255,255,.35), inset 0 -4px 7px rgba(0,0,0,.28); }
+.message-icon svg { display: none !important; }
+.message-icon::after { content: 'R'; position: absolute; inset: 9px; display: grid; place-items: center; border: 1px solid rgba(255, 225, 200, .45); border-radius: 50%; color: #f8ddc4; font: italic 600 22px var(--font-display); text-shadow: 0 -1px 1px rgba(0,0,0,.4); }
+.modal-panel::after { content: ''; position: absolute; top: 0; left: 50%; width: 120px; height: 5px; transform: translateX(-50%); border-radius: 0 0 6px 6px; background: linear-gradient(90deg, #a8474f, #d68b7f, #a8474f); pointer-events: none; }
+.message-note { border: 1px solid rgba(150, 112, 70, .35); border-radius: 4px; outline: 1px solid rgba(150, 112, 70, .22); outline-offset: -9px; }
+.journal-zone header, .room-map-card header { border-bottom: 3px double rgba(150, 112, 70, .4); }
+.journal-zone li { list-style: none; border-bottom: 1px dashed rgba(150, 112, 70, .22); padding-bottom: 6px; }
+.moment-toast { border-left: 4px solid #a8474f; border-radius: 4px 14px 14px 4px; }
+.hud-pill, .walk-toggle { letter-spacing: .02em; }
+
+/* Analog stick works with mouse and touch */
+.walk-joystick { cursor: grab; bottom: 100px; background: radial-gradient(circle, rgba(60, 40, 26, .5) 0 38%, rgba(20, 14, 10, .55) 39% 100%); box-shadow: inset 0 0 0 6px rgba(255, 240, 210, .08), 0 10px 24px rgba(0,0,0,.35); }
+.walk-joystick:active { cursor: grabbing; }
+@media (max-width: 760px) { .walk-joystick { bottom: 130px; } }

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Eye, Footprints, Hand, Repeat } from 'lucide-react';
 import { useWalkPrompt, walkInput } from './walkStore';
 
 /** Mode switch, reach prompt and a thumb joystick for touch screens. */
@@ -31,26 +30,25 @@ export default function WalkControls({ walking, onToggle }: { walking: boolean; 
   return (
     <>
       <button type="button" className="walk-toggle" onClick={onToggle} aria-pressed={walking}>
-        {walking ? <Eye size={14} /> : <Footprints size={14} />}
         <span>{walking ? 'Lihat sudut' : 'Jalan-jalan'}</span>
       </button>
 
       {walking && prompt && (
         <div className="walk-prompt">
           <button type="button" onClick={() => (walkInput.interact += 1)}>
-            {touch ? <Hand size={15} /> : <kbd>E</kbd>}
+            {!touch && <kbd>E</kbd>}
             <span>{prompt.label}</span>
           </button>
           {prompt.choices > 1 && (
             <button type="button" onClick={() => (walkInput.cycle += 1)} aria-label="Pilih benda lain di dekatmu">
-              <Repeat size={14} />
+              <span>Ganti</span>
               {!touch && <kbd>Q</kbd>}
             </button>
           )}
         </div>
       )}
 
-      {walking && touch && (
+      {walking && (
         <div
           className="walk-joystick"
           aria-label="Joystick gerak"
@@ -67,7 +65,7 @@ export default function WalkControls({ walking, onToggle }: { walking: boolean; 
       )}
 
       {walking && !touch && (
-        <p className="walk-hint">WASD / panah untuk berjalan · klik lantai · seret untuk memutar kamera · E interaksi</p>
+        <p className="walk-hint">Analog atau WASD · Shift lari · seret layar untuk memutar kamera · E interaksi</p>
       )}
     </>
   );

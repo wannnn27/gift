@@ -7,7 +7,7 @@ const BLOCKS: [number, number, number, number][] = [
   [-1.0, 2.2, 5.5, 7.6], // bed
   [-1.8, -1.15, 6.95, 7.6], // nightstand
   [3.62, 4.1, 2.95, 5.35], // bookshelf
-  [2.34, 3.02, 3.8, 4.5], // pouf
+  [2.3, 3.05, 3.75, 4.55], // chair
   [2.84, 3.26, 2.24, 2.66], // floor plant
   [-4.1, -3.2, 3.0, 5.2], // window seat
   [-3.35, -2.95, 2.66, 3.06], // watering pot
@@ -17,8 +17,24 @@ const BLOCKS: [number, number, number, number][] = [
 /** Distance the character keeps from the corner walls (counter depth). */
 const COUNTER_DEPTH = 1.74;
 
-export function isWalkable(x: number, z: number) {
+const TERRACE_BLOCKS: [number, number, number, number][] = [
+  [-0.75, 1.1, 10.75, 11.55], // sofa
+  [0.35, 1.15, 9.0, 9.8], // chair
+  [-0.7, 0.0, 9.55, 10.25], // table
+  [-4.0, -3.35, 10.95, 11.6], // plants
+  [-4.0, -3.45, 7.95, 8.45],
+];
+
+const hits = (blocks: [number, number, number, number][], x: number, z: number) =>
+  blocks.some(([x0, x1, z0, z1]) => x > x0 - BODY_RADIUS && x < x1 + BODY_RADIUS && z > z0 - BODY_RADIUS && z < z1 + BODY_RADIUS);
+
+export function isWalkable(x: number, z: number, doorOpen = false) {
   const r = BODY_RADIUS;
+  if (doorOpen && z > ROOM.frontZ - r - 0.05) {
+    // Through the doorway first, then anywhere on the terrace.
+    if (z < ROOM.frontZ + 0.12 + r) return x > ROOM.door.x0 + 0.18 && x < ROOM.door.x1 - 0.18;
+    return x > -4.1 + r && x < 1.5 - r && z < 11.8 - r && !hits(TERRACE_BLOCKS, x, z);
+  }
   if (x < -ROOM.halfWidth + r || x > ROOM.halfWidth - r || z > ROOM.frontZ - r) return false;
   const fromLeftWall = (x + z - ROOM.apexZ) / Math.SQRT2;
   const fromRightWall = (-x + z - ROOM.apexZ) / Math.SQRT2;
