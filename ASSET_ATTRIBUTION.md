@@ -28,3 +28,6 @@ From [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-As
 - `SheenChair.glb`: © 2020 Wayfair, LLC. CC0 1.0. Eric Chadwick.
 - `GlamVelvetSofa.glb`: © 2021 Wayfair, LLC. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Eric Chadwick.
 - `DiffuseTransmissionPlant.glb`: original asset by Rico Cilliers (CC0 1.0); materials and animation © 2024 Darmstadt Graphics Group GmbH, Eric Chadwick ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+- `GlassHurricaneCandleHolder.glb`: © 2021 Wayfair, LLC. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Eric Chadwick.
+- `DiffuseTransmissionTeacup.glb`: CC0 1.0. Polyhaven.com and Eric Chadwick.
+

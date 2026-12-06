@@ -7,6 +7,8 @@ import { playPaperCue, playSoftTick } from '../utils/playChime';
 const BloomingBotanicals = lazy(() => import('./BloomingBotanicals'));
 
 type Props = {
+  /** True once the room is on screen underneath: the prologue then dissolves away. */
+  leaving?: boolean;
   onPrimeAudio?: () => void;
   onPreloadRoom?: () => void;
   onComplete: () => void;
@@ -19,7 +21,7 @@ type IntroStage = 'envelope' | 'opening' | 'letter' | 'blooming' | 'dissolving';
  * Sealed wax envelope -> realistic unfolding letter with hidden postscript ->
  * interactive 3D blooming threshold -> seamless glide into the warm room.
  */
-export default function FloralIntroduction({ onPrimeAudio, onPreloadRoom, onComplete }: Props) {
+export default function FloralIntroduction({ leaving = false, onPrimeAudio, onPreloadRoom, onComplete }: Props) {
   const [stage, setStage] = useState<IntroStage>('envelope');
   const [postscriptOpen, setPostscriptOpen] = useState(false);
   const [readyToReveal, setReadyToReveal] = useState(false);
@@ -41,7 +43,7 @@ export default function FloralIntroduction({ onPrimeAudio, onPreloadRoom, onComp
     if (stage === 'dissolving') {
       const timer = window.setTimeout(
         onComplete,
-        reducedMotion ? 0 : Math.min(1200, Math.max(500, giftConfig.opening.transitionDurationMs))
+        reducedMotion ? 0 : Math.min(1400, Math.max(700, giftConfig.opening.transitionDurationMs))
       );
       return () => window.clearTimeout(timer);
     }
@@ -54,7 +56,7 @@ export default function FloralIntroduction({ onPrimeAudio, onPreloadRoom, onComp
       return;
     }
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timer = window.setTimeout(() => setReadyToReveal(true), reducedMotion ? 100 : 1900);
+    const timer = window.setTimeout(() => setReadyToReveal(true), reducedMotion ? 100 : 3200);
     return () => window.clearTimeout(timer);
   }, [stage]);
 
@@ -84,7 +86,7 @@ export default function FloralIntroduction({ onPrimeAudio, onPreloadRoom, onComp
 
   return (
     <section
-      className={`floral-introduction floral-introduction--${stage}`}
+      className={`floral-introduction floral-introduction--${stage} ${leaving ? 'floral-introduction--leaving' : ''}`}
       aria-label="Pembuka hadiah kecil"
     >
       {(stage === 'envelope' || stage === 'opening') && (
@@ -126,9 +128,14 @@ export default function FloralIntroduction({ onPrimeAudio, onPreloadRoom, onComp
         </div>
       )}
 
-      {stage === 'letter' && (
-        <div className="opening-letter-scene" aria-label="Surat pembuka">
+      {(stage === 'letter' || stage === 'blooming' || stage === 'dissolving') && (
+        <div className={`opening-letter-scene ${stage === 'letter' ? '' : 'is-blooming'}`} aria-label="Surat pembuka">
           <div className="opening-paper-grain" aria-hidden="true" />
+          {stage !== 'letter' && giftConfig.opening.flowerAnimation && (
+            <Suspense fallback={null}>
+              <BloomingBotanicals dissolving={stage === 'dissolving'} onTouchBlossom={handleTouchBlossom} />
+            </Suspense>
+          )}
           <article className="opening-letter-card">
             <div className="letter-card-top">
               <span className="letter-card-dash" />
@@ -141,71 +148,59 @@ export default function FloralIntroduction({ onPrimeAudio, onPreloadRoom, onComp
 
             <div className="opening-letter-copy">
               {giftConfig.opening.letterMessage.map((paragraph, index) => (
-                <p key={index} style={{ animationDelay: `${0.2 + index * 0.24}s` }}>
+                <p key={index} style={{ animationDelay: `${0.35 + index * 0.45}s` }}>
                   {paragraph}
                 </p>
               ))}
             </div>
 
-            <div className="opening-postscript-wrap">
-              <button
-                type="button"
-                className={`opening-postscript-toggle ${postscriptOpen ? 'is-open' : ''}`}
-                onClick={() => {
-                  if (giftConfig.soundEffects.synth) playPaperCue();
-                  setPostscriptOpen((v) => !v);
-                }}
-              >
-                <Sparkles size={13} />
-                <span>{postscriptOpen ? 'Tutup catatan kecil' : 'Ada catatan kecil di lipatan surat'}</span>
-              </button>
-              {postscriptOpen && (
-                <p className="opening-postscript-note" role="note">
-                  {giftConfig.opening.envelopePostscript}
-                </p>
-              )}
-            </div>
+            {stage === 'letter' && (
+              <div className="opening-postscript-wrap">
+                <button
+                  type="button"
+                  className={`opening-postscript-toggle ${postscriptOpen ? 'is-open' : ''}`}
+                  onClick={() => {
+                    if (giftConfig.soundEffects.synth) playPaperCue();
+                    setPostscriptOpen((v) => !v);
+                  }}
+                >
+                  <Sparkles size={13} />
+                  <span>{postscriptOpen ? 'Tutup catatan kecil' : 'Ada catatan kecil di lipatan surat'}</span>
+                </button>
+                {postscriptOpen && (
+                  <p className="opening-postscript-note" role="note">
+                    {giftConfig.opening.envelopePostscript}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="letter-card-signature">— {giftConfig.signature}</div>
 
-            <button type="button" className="letter-bloom-button" onClick={handleContinueToBloom}>
-              <Flower2 size={15} />
-              <span>{giftConfig.opening.letterContinueLabel}</span>
-            </button>
-          </article>
-        </div>
-      )}
-
-      {(stage === 'blooming' || stage === 'dissolving') && (
-        <div className="flower-bouquet-stage" aria-label="Bunga sedang mekar">
-          <div className="flower-bouquet-backdrop" />
-          {giftConfig.opening.flowerAnimation && (
-            <Suspense fallback={null}>
-              <BloomingBotanicals
-                dissolving={stage === 'dissolving'}
-                onTouchBlossom={handleTouchBlossom}
-              />
-            </Suspense>
-          )}
-          <div className="flower-reveal-controls">
-            <div className={`bloom-whisper-card ${readyToReveal ? 'is-visible' : ''}`}>
-              <span className="bloom-whisper-eyebrow">{giftConfig.opening.flowerEyebrow}</span>
-              <p className="bloom-whisper-text">
-                {activeWhisper || giftConfig.opening.flowerTitle}
-              </p>
-              <span className="bloom-whisper-sub">
-                {touchedCount === 0
-                  ? 'Tip: ketuk bunga di layar untuk membuka bisikan kecil, atau langsung melangkah masuk.'
-                  : `Kelopak disentuh (${touchedCount}) · setiap sudut menunggu di dalam.`}
-              </span>
+            <div className="letter-actions">
+              {stage === 'letter' ? (
+                <button type="button" className="letter-bloom-button" onClick={handleContinueToBloom}>
+                  <Flower2 size={15} />
+                  <span>{giftConfig.opening.letterContinueLabel}</span>
+                </button>
+              ) : (
+                <>
+                  <p className={`bloom-whisper ${readyToReveal ? 'is-visible' : ''}`} aria-live="polite">
+                    {activeWhisper || giftConfig.opening.flowerTitle}
+                  </p>
+                  <button
+                    className={`enter-room-button ${readyToReveal ? 'is-visible' : ''}`}
+                    type="button"
+                    onClick={handleRevealRoom}
+                    disabled={!readyToReveal || stage === 'dissolving'}
+                  >
+                    <span>{giftConfig.opening.enterLabel}</span>
+                    <ArrowRight size={15} />
+                  </button>
+                </>
+              )}
             </div>
-            {readyToReveal && (
-              <button className="enter-room-button" type="button" onClick={handleRevealRoom}>
-                <span>{giftConfig.opening.enterLabel}</span>
-                <ArrowRight size={15} />
-              </button>
-            )}
-          </div>
+          </article>
         </div>
       )}
     </section>

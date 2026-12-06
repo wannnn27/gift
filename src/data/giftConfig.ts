@@ -24,6 +24,19 @@ export type PersonalNote = {
   updatedAt: number;
 };
 
+export type BuddyAction =
+  | 'playCassette'
+  | 'toggleLamp'
+  | 'openBook'
+  | 'openTea'
+  | 'openLetter'
+  | 'follow'
+  | 'stopFollow'
+  | 'highFive';
+
+export type BuddyReply = { label: string; reply: string | string[]; action?: BuddyAction };
+export type BuddyKeyword = { match: string[]; reply: string | string[]; action?: BuddyAction };
+
 export type TerraceStar = {
   id: string;
   x: number;
@@ -134,6 +147,53 @@ export const giftConfig = {
         },
       ] as TerraceStar[],
     },
+  },
+  buddy: {
+    name: 'Kiko',
+    role: 'penjaga kamar yang suka ngemil',
+    intro: 'Halo! Aku Kiko, teman satu kamar yang selalu bangun lebih dulu. Mau ngobrol, atau kubantu puter kaset?',
+    greetings: [
+      'Hai hai! Akhirnya ada tamu!',
+      'Eh, kamu! Sini, sini!',
+      'Aku nungguin kamu dari tadi, lho.',
+    ],
+    ideas: [
+      'Coba seret kaset ke pemutar DVD, deh!',
+      'Album di meja itu fotonya bagus-bagus.',
+      'Tehnya masih hangat, kayaknya.',
+      'Klik aku kalau mau ngobrol!',
+      'Hmm, aku lapar... eh, kamu juga?',
+    ],
+    quickReplies: [
+      { label: 'Kamu siapa?', reply: ['Aku Kiko! Tugasku: jagain kamar, ngabisin biskuit, dan bikin kamu senyum.', 'Resminya penjaga kamar. Tidak resminya, tukang usil.'] },
+      { label: 'Putarkan kaset dong', reply: 'Siap! Lihat ya, kasetnya kumasukkan pelan-pelan.', action: 'playCassette' },
+      { label: 'Nyalakan lampu', reply: 'Klik! Hangat, kan? Kamar ini paling cantik kalau lampunya redup.', action: 'toggleLamp' },
+      { label: 'Buka albumnya', reply: 'Ayo lihat! Awas, nanti kamu senyum sendiri.', action: 'openBook' },
+      { label: 'Ikut aku jalan-jalan', reply: 'Asyik! Aku ikut di belakangmu. Kalau capek, bilang saja.', action: 'follow' },
+      { label: 'Tos dulu!', reply: 'TOS! Yeay!', action: 'highFive' },
+    ] as BuddyReply[],
+    keywords: [
+      { match: ['halo', 'hai', 'hei', 'hello', 'pagi', 'siang', 'sore', 'malam'], reply: ['Halo juga! Senang kamu mampir.', 'Hai! Kamu datang di waktu yang pas.'] },
+      { match: ['nama', 'siapa'], reply: 'Namaku Kiko. Kamu boleh panggil aku apa saja, asal bukan "si kecil".' },
+      { match: ['kaset', 'putar', 'musik', 'lagu'], reply: 'Oke, kuputar kasetnya!', action: 'playCassette' },
+      { match: ['lampu', 'gelap', 'terang'], reply: 'Siap, kuurus lampunya.', action: 'toggleLamp' },
+      { match: ['album', 'foto', 'buku'], reply: 'Kubukakan albumnya, ya.', action: 'openBook' },
+      { match: ['teh', 'minum', 'haus'], reply: 'Teh melati, baru dituang. Hati-hati, masih panas!', action: 'openTea' },
+      { match: ['surat'], reply: 'Ada surat kecil di meja. Kubacakan?', action: 'openLetter' },
+      { match: ['ikut', 'jalan', 'temani'], reply: 'Yuk! Aku ikut.', action: 'follow' },
+      { match: ['diam', 'stop', 'tunggu', 'jangan ikut'], reply: 'Oke, aku tunggu di sini.', action: 'stopFollow' },
+      { match: ['tos', 'high five', 'toss'], reply: 'TOS!', action: 'highFive' },
+      { match: ['makan', 'lapar', 'biskuit', 'kue'], reply: ['Ada biskuit di meja kanan. Aku sudah makan dua, jangan bilang siapa-siapa.', 'Kuenya cantik banget, ya. Sayang kalau dimakan... tapi enak.'] },
+      { match: ['capek', 'lelah', 'sedih', 'bete'], reply: ['Duduk dulu, tarik napas pelan-pelan. Aku di sini, kok.', 'Hari yang panjang, ya? Istirahat dulu, nggak apa-apa.'] },
+      { match: ['lucu', 'imut', 'gemes', 'keren'], reply: 'Hehe, makasih! Aku memang dirancang lucu. Kamu juga!' },
+      { match: ['terima kasih', 'makasih', 'thanks', 'thx'], reply: 'Sama-sama! Kapan pun kamu butuh teman ngobrol.' },
+      { match: ['bye', 'dadah', 'pergi', 'sampai jumpa'], reply: 'Dadah! Aku jaga kamarnya sampai kamu balik.' },
+    ] as BuddyKeyword[],
+    fallback: [
+      'Hmm, aku kurang paham. Tapi aku suka dengerin, lanjutkan!',
+      'Wah, menarik. Coba tanya soal kaset, lampu, atau album.',
+      'Aku cuma tahu soal kamar ini. Tanya yang itu aja, ya.',
+    ],
   },
   audio: {
     src: '/assets/audio/a-little-tune.wav',

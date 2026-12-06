@@ -15,6 +15,7 @@ function createCuppedPetalGeometry() {
   const segV = 22;
   const positions: number[] = [];
   const uvs: number[] = [];
+  const colors: number[] = [];
   const indices: number[] = [];
 
   for (let iv = 0; iv <= segV; iv++) {
@@ -29,10 +30,14 @@ function createCuppedPetalGeometry() {
       const x = s * width;
       const edgeCup = (1 - s * s) * 0.05 * Math.sin(v * Math.PI);
       const y = length;
-      const z = cupZ - edgeCup;
+      const ruffle = Math.sin(s * 7.5 + v * 3.2) * 0.014 * v * v * Math.abs(s);
+      const z = cupZ - edgeCup + ruffle;
 
       positions.push(x, y, z);
       uvs.push(u, v);
+      // Darker where the petal meets the flower's heart, lighter and thinner toward the lip.
+      const tone = 0.52 + 0.48 * Math.min(1, Math.pow(v, 0.7)) + 0.14 * Math.pow(Math.abs(s), 3) * v;
+      colors.push(tone, tone * 0.97, tone * 0.95);
     }
   }
 
@@ -49,6 +54,7 @@ function createCuppedPetalGeometry() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
@@ -77,27 +83,40 @@ function UnfoldingPetal({
 }) {
   const pivotRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
+  // No two petals are alike: a stable pseudo-random nudge in angle, opening and size.
+  const jitter = useMemo(() => {
+    const rand = (k: number) => {
+      const h = Math.sin(ringAngle * 12.9898 + delay * 78.233 + scale * 37.719 + k * 4.1414) * 43758.5453;
+      return h - Math.floor(h);
+    };
+    return { yaw: (rand(1) - 0.5) * 0.22, tilt: (rand(2) - 0.5) * 0.2, size: 0.92 + rand(3) * 0.16, twist: (rand(4) - 0.5) * 0.3 };
+  }, [ringAngle, delay, scale]);
 
   useFrame(({ clock }) => {
-    const t = THREE.MathUtils.clamp((clock.elapsedTime - delay) / 1.45, 0, 1);
-    const eased = 1 - Math.pow(1 - t, 3.2);
+    const t = THREE.MathUtils.clamp((clock.elapsedTime - delay) / 1.9, 0, 1);
+    // Ease out with a tiny overshoot, like a bud that settles as it opens.
+    const eased = 1 - Math.pow(1 - t, 3.2) + Math.sin(t * Math.PI) * 0.025;
     if (pivotRef.current) {
-      pivotRef.current.rotation.x = THREE.MathUtils.lerp(closedTilt, openTilt - pulseBoost * 0.24, eased);
+      pivotRef.current.rotation.x = THREE.MathUtils.lerp(closedTilt + jitter.tilt, openTilt + jitter.tilt - pulseBoost * 0.24, eased);
+      pivotRef.current.rotation.y = jitter.twist * eased;
     }
     if (meshRef.current) {
-      const s = scale * (0.28 + eased * 0.72) * (1 + pulseBoost * 0.08);
+      const s = scale * jitter.size * (0.28 + eased * 0.72) * (1 + pulseBoost * 0.08);
       meshRef.current.scale.set(s, s, s);
     }
   });
 
   return (
-    <group rotation={[0, 0, ringAngle]}>
+    <group rotation={[0, 0, ringAngle + jitter.yaw]}>
       <group ref={pivotRef} position={[0, radiusOffset, 0]} rotation={[closedTilt, 0, 0]}>
         <mesh ref={meshRef} geometry={cuppedPetalGeo} scale={scale * 0.28}>
           <meshStandardMaterial
             color={color}
-            roughness={0.58}
-            metalness={0.02}
+            vertexColors
+            roughness={0.62}
+            metalness={0}
+            emissive={color}
+            emissiveIntensity={0.1}
             side={THREE.DoubleSide}
           />
         </mesh>
@@ -267,43 +286,6 @@ function Blossom({
   );
 }
 
-function Stem({
-  position,
-  length,
-  angle = 0,
-}: {
-  position: [number, number, number];
-  length: number;
-  angle?: number;
-}) {
-  const curve = useMemo(
-    () =>
-      new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0, -0.05),
-        new THREE.Vector3(angle * 0.22, length * 0.45, -0.02),
-        new THREE.Vector3(angle * 0.14, length, 0),
-      ]),
-    [angle, length]
-  );
-
-  return (
-    <group position={position}>
-      <mesh>
-        <tubeGeometry args={[curve, 20, 0.024, 8, false]} />
-        <meshStandardMaterial color="#4a5c44" roughness={0.86} />
-      </mesh>
-      <mesh position={[angle * 0.09 + 0.15, length * 0.38, -0.01]} rotation={[0.2, 0.15, 0.78]} scale={[0.14, 0.4, 0.03]}>
-        <sphereGeometry args={[1, 14, 14]} />
-        <meshStandardMaterial color="#5e7351" roughness={0.84} side={THREE.DoubleSide} />
-      </mesh>
-      <mesh position={[angle * 0.12 - 0.14, length * 0.68, -0.01]} rotation={[0.18, -0.15, -0.72]} scale={[0.12, 0.34, 0.028]}>
-        <sphereGeometry args={[1, 14, 14]} />
-        <meshStandardMaterial color="#6b805c" roughness={0.84} side={THREE.DoubleSide} />
-      </mesh>
-    </group>
-  );
-}
-
 function FloatingMotes({ burst }: { burst: number }) {
   const groupRef = useRef<THREE.Group>(null);
   const motes = useMemo(
@@ -342,6 +324,47 @@ function FloatingMotes({ burst }: { burst: number }) {
   );
 }
 
+const CAMERA_Z = 7.35;
+const FOV = 33;
+
+const PALETTES = {
+  crimson: { outer: ['#8d3740', '#a94851', '#c1666b'], inner: ['#da8f8c', '#eab8b1', '#f3d4cc'] },
+  rose: { outer: ['#b44d56', '#cf7777', '#d99691'], inner: ['#df9b97', '#ecc1b8', '#f5dcd1'] },
+  blush: { outer: ['#e7cbb9', '#dbaea0', '#cf968c'], inner: ['#f8ece0', '#f1d9cb', '#e5beb1'] },
+  peach: { outer: ['#d08d87', '#e3afa4', '#e8c6b7'], inner: ['#f6e5d9', '#ecc8bc', '#dca39a'] },
+} as const;
+
+/** Blossoms placed in screen space (-1…1) so the wreath frames the letter on any screen. */
+const WREATH: { x: number; y: number; r: number; palette: keyof typeof PALETTES; delay: number; tilt: [number, number] }[] = [
+  { x: -0.82, y: 0.7, r: 1, palette: 'crimson', delay: 0.1, tilt: [0.3, 0.18] },
+  { x: 0.84, y: 0.66, r: 0.94, palette: 'blush', delay: 0.4, tilt: [0.28, -0.2] },
+  { x: -0.86, y: -0.62, r: 0.9, palette: 'rose', delay: 0.7, tilt: [0.32, 0.2] },
+  { x: 0.88, y: -0.66, r: 1, palette: 'crimson', delay: 0.95, tilt: [0.26, -0.18] },
+  { x: -0.5, y: 0.97, r: 0.62, palette: 'peach', delay: 1.2, tilt: [0.3, 0.1] },
+  { x: 0.46, y: 1.0, r: 0.66, palette: 'rose', delay: 1.4, tilt: [0.3, -0.1] },
+  { x: -0.46, y: -1.0, r: 0.64, palette: 'blush', delay: 1.6, tilt: [0.3, 0.1] },
+  { x: 0.5, y: -0.98, r: 0.6, palette: 'peach', delay: 1.8, tilt: [0.3, -0.12] },
+  { x: -1.02, y: 0.02, r: 0.7, palette: 'blush', delay: 2.0, tilt: [0.3, 0.3] },
+  { x: 1.03, y: 0.06, r: 0.72, palette: 'rose', delay: 2.15, tilt: [0.3, -0.3] },
+];
+
+function Leaf({ position, rotation, size, delay }: { position: [number, number, number]; rotation: number; size: number; delay: number }) {
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = THREE.MathUtils.clamp((clock.elapsedTime - delay) / 1.4, 0, 1);
+    const k = 1 - Math.pow(1 - t, 3);
+    ref.current.scale.set(size * 0.34 * k, size * k, size * 0.05 * k);
+    ref.current.rotation.z = rotation + Math.sin(clock.elapsedTime * 0.8 + delay * 3) * 0.05;
+  });
+  return (
+    <mesh ref={ref} position={position} rotation={[0.3, 0.1, rotation]}>
+      <sphereGeometry args={[1, 18, 14]} />
+      <meshStandardMaterial color="#56704c" roughness={0.8} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
 function BotanicalScene({
   dissolving,
   onTouchBlossom,
@@ -349,9 +372,17 @@ function BotanicalScene({
   dissolving: boolean;
   onTouchBlossom?: (index: number) => void;
 }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const pointer = useRef({ x: 0, y: 0 });
   const [burst, setBurst] = useState(0);
+
+  const frame = useMemo(() => {
+    const height = 2 * CAMERA_Z * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const width = height * (size.width / Math.max(1, size.height));
+    // Blossom size follows the smaller screen dimension so phones stay uncluttered.
+    const unit = Math.min(height, width) * 0.19;
+    return { halfW: width / 2, halfH: height / 2, unit };
+  }, [size.width, size.height]);
 
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
@@ -365,15 +396,15 @@ function BotanicalScene({
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
-    const progress = THREE.MathUtils.clamp(clock.elapsedTime / 3.4, 0, 1);
-    const eased = 1 - Math.pow(1 - progress, 3.2);
-    const targetX = pointer.current.x * 0.45 * eased;
-    const targetY = -pointer.current.y * 0.3 * eased;
-    const baseZ = THREE.MathUtils.lerp(42, 7.35, eased);
-    const goalZ = dissolving ? 1.8 : baseZ;
+    const progress = THREE.MathUtils.clamp(clock.elapsedTime / 2.6, 0, 1);
+    // Smooth start and finish, so the camera settles instead of snapping into place.
+    const eased = progress * progress * (3 - 2 * progress);
+    const targetX = pointer.current.x * 0.3 * eased;
+    const targetY = -pointer.current.y * 0.2 * eased;
+    const baseZ = THREE.MathUtils.lerp(CAMERA_Z + 2.4, CAMERA_Z, eased);
     camera.position.x = THREE.MathUtils.damp(camera.position.x, targetX, 3.5, dt);
     camera.position.y = THREE.MathUtils.damp(camera.position.y, targetY, 3.5, dt);
-    camera.position.z = dissolving ? THREE.MathUtils.damp(camera.position.z, goalZ, 3.8, dt) : baseZ;
+    camera.position.z = dissolving ? THREE.MathUtils.damp(camera.position.z, 3.2, 2.6, dt) : baseZ;
     camera.lookAt(0, 0, 0);
     if (burst > 0) setBurst((b) => Math.max(0, b - dt));
   });
@@ -385,51 +416,42 @@ function BotanicalScene({
 
   return (
     <>
-      <ambientLight intensity={1.18} color="#fff2df" />
-      <directionalLight position={[-3.5, 5, 7]} intensity={1.7} color="#fff6e9" />
-      <pointLight position={[2.5, 1.5, 4]} intensity={1.15} color="#f5d2b8" />
+      <ambientLight intensity={0.9} color="#ffe9d2" />
+      <directionalLight position={[-3.5, 5, 7]} intensity={1.9} color="#ffe7c8" />
+      <pointLight position={[2.5, 1.5, 4]} intensity={1.0} color="#f5c9a3" />
 
       <group>
-        <Stem position={[-1.2, -2.15, -0.55]} length={2.25} angle={-0.42} />
-        <Stem position={[1.05, -2.2, -0.6]} length={2.35} angle={0.4} />
-        <Stem position={[0, -2.55, -0.75]} length={2.05} angle={0.12} />
-        <Blossom
-          position={[0, 0.05, 0.35]}
-          size={1.95}
-          outerPalette={['#9b3b44', '#b44d56', '#c96c71']}
-          innerPalette={['#df9b97', '#ecc1b8', '#f5dcd1']}
-          delay={0.05}
-          tilt={[0.28, 0.08, 0]}
-          interactive
-          onSelect={() => handleSelect(0)}
-        />
-        <Blossom
-          position={[-2.05, 0.45, 0.05]}
-          size={1.55}
-          outerPalette={['#b44d56', '#cf7777', '#d99691']}
-          innerPalette={['#df9b97', '#ecc1b8', '#f5dcd1']}
-          delay={0.22}
-          tilt={[0.34, 0.24, 0]}
-          interactive
-          onSelect={() => handleSelect(1)}
-        />
-        <Blossom
-          position={[2.15, 0.3, -0.05]}
-          size={1.65}
-          outerPalette={['#e7cbb9', '#dbaea0', '#cf968c']}
-          innerPalette={['#f8ece0', '#f1d9cb', '#e5beb1']}
-          delay={0.34}
-          tilt={[0.26, -0.24, 0]}
-          interactive
-          onSelect={() => handleSelect(2)}
-        />
-        <Blossom position={[-4.1, 0.2, -0.4]} size={1.45} outerPalette={['#8d3740', '#a94851', '#c1666b']} innerPalette={['#da8f8c', '#eab8b1', '#f3d4cc']} delay={0.52} tilt={[0.3, -0.15, 0]} />
-        <Blossom position={[4.15, 0.45, -0.42]} size={1.48} outerPalette={['#e6ccb9', '#d8b4a0', '#c99888']} innerPalette={['#f6e9dc', '#efd6c6', '#e4bea9']} delay={0.65} tilt={[0.32, 0.18, 0]} />
-        <Blossom position={[-1.15, 2.05, -0.65]} size={1.35} outerPalette={['#d08d87', '#e3afa4', '#e8c6b7']} innerPalette={['#f6e5d9', '#ecc8bc', '#dca39a']} delay={0.78} tilt={[0.3, 0.1, 0]} />
-        <Blossom position={[1.1, 2.15, -0.72]} size={1.4} outerPalette={['#a3424b', '#bd5b62', '#d58c89']} innerPalette={['#e4aca6', '#f0ccc2', '#f7e3d8']} delay={0.92} tilt={[0.25, -0.12, 0]} />
-        <Blossom position={[-2.55, -1.72, -0.5]} size={1.35} outerPalette={['#e2c5ae', '#d5a48f', '#c9857c']} innerPalette={['#f6e9dc', '#efd6c6', '#e4bea9']} delay={1.05} tilt={[0.35, 0.2, 0]} />
-        <Blossom position={[2.55, -1.65, -0.55]} size={1.4} outerPalette={['#963640', '#b24b54', '#c87578']} innerPalette={['#d58e8b', '#e8b5af', '#f3d8d0']} delay={1.16} tilt={[0.27, -0.22, 0]} />
-        <Blossom position={[0, -2.55, -0.82]} size={1.35} outerPalette={['#e7cbb9', '#dbaea0', '#cf968c']} innerPalette={['#f8ece0', '#f1d9cb', '#e5beb1']} delay={1.28} tilt={[0.32, 0.02, 0]} />
+        {WREATH.map((b, index) => {
+          const x = b.x * frame.halfW;
+          const y = b.y * frame.halfH;
+          const blossomSize = frame.unit * b.r * 1.35;
+          const palette = PALETTES[b.palette];
+          // Leaves grow toward the screen's centre, like stems reaching in from the edge.
+          const toCentre = Math.atan2(-x, y);
+          return (
+            <group key={index}>
+              {[-0.9, 0.7].map((turn, k) => (
+                <Leaf
+                  key={k}
+                  position={[x * 0.88 + Math.cos(toCentre + turn) * blossomSize * 0.5, y * 0.88 - Math.sin(toCentre + turn) * blossomSize * 0.5, -0.35]}
+                  rotation={toCentre + turn + Math.PI / 2}
+                  size={blossomSize * (0.46 + k * 0.1)}
+                  delay={b.delay + 0.5 + k * 0.15}
+                />
+              ))}
+              <Blossom
+                position={[x, y, 0]}
+                size={blossomSize}
+                outerPalette={[...palette.outer]}
+                innerPalette={[...palette.inner]}
+                delay={b.delay}
+                tilt={[b.tilt[0], b.tilt[1], 0]}
+                interactive
+                onSelect={() => handleSelect(index)}
+              />
+            </group>
+          );
+        })}
       </group>
 
       <FloatingMotes burst={burst} />
@@ -441,7 +463,7 @@ export default function BloomingBotanicals({ dissolving = false, onTouchBlossom 
   return (
     <div className="blooming-botanicals" aria-hidden="true">
       <Canvas
-        camera={{ position: [0, 0, 42], fov: 33, near: 0.1, far: 100 }}
+        camera={{ position: [0, 0, CAMERA_Z + 2.4], fov: FOV, near: 0.1, far: 100 }}
         gl={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
         dpr={[1, 1.5]}
         onCreated={({ gl }) => {

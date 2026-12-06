@@ -1,8 +1,12 @@
 import { useMemo, useEffect, useState, useRef, type MutableRefObject, type RefObject } from 'react';
-import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Html, useTexture } from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Html, RoundedBox, useTexture } from '@react-three/drei';
 import * as THREE from 'three';
-import type { MemoryCassette, MemoryPhoto } from '../data/giftConfig';
+import giftConfig, { type MemoryCassette, type MemoryPhoto } from '../data/giftConfig';
+import CassetteDeck from './desk/CassetteDeck';
+import OpenAlbum from './desk/OpenAlbum';
+import { COUNTER_Y, PLAYER_Z } from './desk/layout';
+import Model from './Model';
 import type { TvPlaybackState } from '../hooks/useGiftExperience';
 import type { MomentId, RoomVisualState, RoomZoneId } from '../data/roomLayout';
 import RoomShell from './room/RoomShell';
@@ -16,6 +20,7 @@ import { useDecorTextures } from './room/decorTextures';
 import Walker from '../walk/Walker';
 import Terrace from '../walk/Terrace';
 import Interactable from '../walk/Interactable';
+import Buddy from '../walk/Buddy';
 import { StudioEnvironment, useLathe, useTube } from './realism';
 
 type RoomTextures = {
@@ -70,6 +75,7 @@ type SceneProps = {
   onOpenDoor: () => void;
   onTakeKeys: () => void;
   onLookMirror: () => void;
+  onTalkBuddy: () => void;
 };
 
 const FALLBACK_PHOTO_PATHS = ['/assets/images/memory-01.jpg'];
@@ -575,21 +581,19 @@ function PortablePlayer({
   onStop,
   activeCassette,
   playbackState,
-  cassetteSlotRef,
   playerScreenRef,
   isDraggingCassette,
   isHoveringSlot,
-  coverTexture,
+  dropTargetRef,
 }: {
   onClick: () => void;
   onStop: () => void;
   activeCassette: MemoryCassette | null;
   playbackState: TvPlaybackState;
-  cassetteSlotRef: RefObject<THREE.Mesh>;
   playerScreenRef: RefObject<THREE.Mesh>;
   isDraggingCassette: boolean;
   isHoveringSlot: boolean;
-  coverTexture?: THREE.Texture;
+  dropTargetRef: RefObject<THREE.Group>;
 }) {
   const screen = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -788,22 +792,41 @@ function PortablePlayer({
 
   useEffect(() => () => screen.texture.dispose(), [screen]);
 
-  const { artTexture } = useRoomTextures();
-  const jewelCover = coverTexture || artTexture;
-
   return (
-    <group position={[0, 0.93, -1.06]}>
-      {/* Portable DVD/CD Player Base */}
-      <mesh position={[0, 0.045, 0.14]} castShadow receiveShadow>
-        <boxGeometry args={[1.08, 0.09, 0.84]} />
-        <meshStandardMaterial color="#a69f96" roughness={0.44} metalness={0.22} />
+    <group ref={dropTargetRef} position={[0, COUNTER_Y, PLAYER_Z]}>
+      {/* Player body with a front-loading cassette slot */}
+      <RoundedBox args={[1.12, 0.148, 0.84]} radius={0.022} smoothness={4} position={[0, 0.074, 0.14]} castShadow receiveShadow>
+        <meshPhysicalMaterial color="#b8b2a9" roughness={0.34} metalness={0.55} clearcoat={0.35} />
+      </RoundedBox>
+      <RoundedBox args={[0.5, 0.092, 0.012]} radius={0.005} position={[0, 0.078, 0.558]}>
+        <meshStandardMaterial color="#8d877f" roughness={0.28} metalness={0.85} />
+      </RoundedBox>
+      <mesh position={[0, 0.078, 0.5652]}>
+        <planeGeometry args={[0.43, 0.066]} />
+        <meshBasicMaterial color="#070605" />
+      </mesh>
+      <mesh position={[0, 0.078, 0.5658]}>
+        <planeGeometry args={[0.45, 0.076]} />
+        <meshStandardMaterial
+          ref={slotGlowRef}
+          color="#ffcf75"
+          emissive={isHoveringSlot ? '#ffb23c' : '#b67d30'}
+          transparent
+          opacity={isHoveringSlot ? 0.55 : isDraggingCassette ? 0.24 : 0}
+          depthWrite={false}
+        />
+      </mesh>
+      {/* Power light */}
+      <mesh position={[0.42, 0.078, 0.5615]}>
+        <circleGeometry args={[0.011, 16]} />
+        <meshBasicMaterial color={playbackState === 'idle' ? '#7a3b2c' : '#7dffa0'} toneMapped={false} />
       </mesh>
       {/* Disc Lid Circle + spinning spindle window */}
-      <mesh position={[-0.14, 0.094, 0.12]} receiveShadow>
+      <mesh position={[-0.14, 0.152, 0.12]} receiveShadow>
         <cylinderGeometry args={[0.29, 0.29, 0.015, 36]} />
         <meshStandardMaterial color="#968f86" roughness={0.38} metalness={0.28} />
       </mesh>
-      <group ref={discSpinnerRef} position={[-0.14, 0.103, 0.12]}>
+      <group ref={discSpinnerRef} position={[-0.14, 0.161, 0.12]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.04, 0.22, 32]} />
           <meshStandardMaterial
@@ -819,20 +842,10 @@ function PortablePlayer({
           <meshStandardMaterial color="#efe5d2" roughness={0.5} />
         </mesh>
       </group>
-      <mesh ref={cassetteSlotRef} position={[0.04, 0.101, 0.41]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.56, 0.12]} />
-        <meshStandardMaterial
-          ref={slotGlowRef}
-          color={isHoveringSlot ? '#f3d284' : isDraggingCassette ? '#d8b875' : '#433a31'}
-          emissive={isHoveringSlot ? '#e8a840' : isDraggingCassette ? '#b67d30' : '#000000'}
-          emissiveIntensity={0}
-          roughness={0.42}
-        />
-      </mesh>
       {isDraggingCassette && (
-        <Html position={[0.04, 0.24, 0.41]} transform distanceFactor={4.2} style={{ pointerEvents: 'none' }}>
+        <Html position={[0, 0.25, 0.58]} center style={{ pointerEvents: 'none' }}>
           <div className={`tv-drop-hint ${isHoveringSlot ? 'is-ready' : ''}`}>
-            {isHoveringSlot ? 'Lepaskan untuk memutar' : 'Arahkan kaset ke sini'}
+            {isHoveringSlot ? 'Lepaskan untuk memutar' : 'Seret kaset ke pemutar'}
           </div>
         </Html>
       )}
@@ -845,19 +858,19 @@ function PortablePlayer({
         [0.32, 0.26],
         [0.41, 0.26],
       ].map(([bx, bz], i) => (
-        <mesh key={i} position={[bx, 0.095, bz]}>
+        <mesh key={i} position={[bx, 0.152, bz]}>
           <boxGeometry args={[0.06, 0.014, 0.05]} />
           <meshStandardMaterial color="#d8d1c7" roughness={0.4} metalness={0.18} />
         </mesh>
       ))}
       {/* Hinge */}
-      <mesh position={[0, 0.11, -0.26]} rotation={[0, 0, Math.PI / 2]}>
+      <mesh position={[0, 0.17, -0.26]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[0.04, 0.04, 0.42, 16]} />
         <meshStandardMaterial color="#878078" roughness={0.42} metalness={0.3} />
       </mesh>
 
       {/* Flip-up Lid & Screen */}
-      <group position={[0, 0.12, -0.26]} rotation={[-0.1, 0, 0]}>
+      <group position={[0, 0.18, -0.26]} rotation={[-0.1, 0, 0]}>
         <mesh position={[0, 0.44, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.12, 0.86, 0.065]} />
           <meshStandardMaterial color="#aba49b" roughness={0.48} metalness={0.2} />
@@ -921,32 +934,6 @@ function PortablePlayer({
         )}
       </group>
 
-      {/* Open CD Jewel Case lying in front-right of the player (clear of cassettes) */}
-      <Hotspot
-        label="Buka galeri foto"
-        onActivate={onClick}
-        position={[0.22, 0.014, 0.84]}
-        labelOffset={[0, 0.32, 0]}
-      >
-        {/* Left cover */}
-        <mesh position={[-0.29, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.54, 0.022, 0.44]} />
-          <meshStandardMaterial color="#e6dfd3" roughness={0.7} />
-        </mesh>
-        <mesh position={[-0.29, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.48, 0.38]} />
-          <meshStandardMaterial map={jewelCover} roughness={0.85} />
-        </mesh>
-        {/* Right clear disc tray */}
-        <mesh position={[0.29, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.54, 0.022, 0.44]} />
-          <meshStandardMaterial color="#d8d4cd" roughness={0.35} transparent opacity={0.85} />
-        </mesh>
-        <mesh position={[0.29, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.035, 0.175, 32]} />
-          <meshStandardMaterial color="#bab5ae" roughness={0.3} metalness={0.2} />
-        </mesh>
-      </Hotspot>
     </group>
   );
 }
@@ -994,36 +981,8 @@ function PastelMemoryBoxes({ undiscovered, onClick }: { undiscovered: boolean; o
   );
 }
 
-/** Small potted green plant in front of the memory boxes. */
 function CornerPlant() {
-  const leafMats = ['#4d6b47', '#618056', '#3d5739'];
-  return (
-    <group position={[-1.62, 0.93, -0.18]}>
-      <mesh position={[0, 0.12, 0]} castShadow>
-        <cylinderGeometry args={[0.14, 0.1, 0.24, 24]} />
-        <meshStandardMaterial color="#8d6b53" roughness={0.82} />
-      </mesh>
-      <mesh position={[0, 0.24, 0]}>
-        <cylinderGeometry args={[0.125, 0.125, 0.02, 20]} />
-        <meshStandardMaterial color="#382c23" roughness={1} />
-      </mesh>
-      {Array.from({ length: 8 }).map((_, i) => {
-        const a = (i / 8) * Math.PI * 2;
-        return (
-          <mesh
-            key={i}
-            position={[Math.cos(a) * 0.12, 0.34 + (i % 3) * 0.04, Math.sin(a) * 0.12]}
-            rotation={[Math.cos(a) * 0.7, a, Math.sin(a) * 0.7]}
-            scale={[0.075, 0.19, 0.03]}
-            castShadow
-          >
-            <sphereGeometry args={[1, 12, 12]} />
-            <meshStandardMaterial color={leafMats[i % 3]} roughness={0.78} side={THREE.DoubleSide} />
-          </mesh>
-        );
-      })}
-    </group>
-  );
+  return <Model file="DiffuseTransmissionPlant" height={0.56} position={[-1.66, 0.93, -0.3]} />;
 }
 
 /** Striped red-and-white popcorn cup on the far left. */
@@ -1123,7 +1082,7 @@ function StickyNoteProp({ undiscovered, onClick }: { undiscovered: boolean; onCl
     <Hotspot
       label="Baca catatan tempel"
       onActivate={onClick}
-      position={[-1.08, 0.938, 0.72]}
+      position={[-1.3, 0.938, 0.98]}
       rotation={[0, -0.18, 0]}
       labelOffset={[0, 0.26, 0]}
       undiscovered={undiscovered}
@@ -1224,7 +1183,7 @@ function CoralFrame({
       </mesh>
       <mesh position={[0, 0, 0.032]}>
         <planeGeometry args={[framedWidth, framedHeight]} />
-        <meshStandardMaterial map={framedPhoto || artTextureAlt} roughness={0.78} />
+        <meshBasicMaterial map={framedPhoto || artTextureAlt} color="#e4ded4" toneMapped={false} />
       </mesh>
     </Hotspot>
   );
@@ -1251,36 +1210,17 @@ function GlowingCandle({ on, undiscovered, onClick }: { on: boolean; undiscovere
       undiscovered={undiscovered}
       beaconOffset={[0, 0.36, 0]}
     >
-      {/* Candle body — warm yellow beeswax */}
-      <mesh position={[0, 0.1, 0]} castShadow>
-        <cylinderGeometry args={[0.1, 0.09, 0.2, 20]} />
-        <meshStandardMaterial
-          color="#f4d575"
-          emissive={on ? '#e8a030' : '#000000'}
-          emissiveIntensity={on ? 0.45 : 0}
-          roughness={0.5}
-        />
-      </mesh>
-      {/* Melted wax rim */}
-      <mesh position={[0, 0.2, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.02, 0.088, 20]} />
-        <meshStandardMaterial color="#f8e396" roughness={0.32} />
-      </mesh>
-      {/* Wick */}
-      <mesh position={[0, 0.205, 0]}>
-        <cylinderGeometry args={[0.004, 0.004, 0.018, 6]} />
-        <meshStandardMaterial color="#2a1a0e" roughness={1} />
-      </mesh>
+      <Model file="GlassHurricaneCandleHolder" height={0.3} />
       {/* Flame — teardrop cone */}
       {on && (
-        <mesh ref={flameRef} position={[0, 0.252, 0]}>
+        <mesh ref={flameRef} position={[0, 0.2, 0]}>
           <coneGeometry args={[0.025, 0.09, 10]} />
           <meshBasicMaterial color="#fff4c2" />
         </mesh>
       )}
       {/* Inner hot flame core */}
       {on && (
-        <mesh position={[0, 0.248, 0]}>
+        <mesh position={[0, 0.196, 0]}>
           <coneGeometry args={[0.012, 0.055, 8]} />
           <meshBasicMaterial color="#ffe080" />
         </mesh>
@@ -1326,8 +1266,6 @@ function TeaSet({
   );
 
   const potBody = useLathe([[0, 0], [0.09, 0], [0.145, 0.04], [0.17, 0.12], [0.155, 0.2], [0.105, 0.255], [0.075, 0.27], [0, 0.27]]);
-  const saucer = useLathe([[0, 0], [0.08, 0], [0.135, 0.014], [0.158, 0.032], [0.15, 0.036], [0.12, 0.022], [0, 0.016]]);
-  const cup = useLathe([[0, 0], [0.055, 0], [0.085, 0.03], [0.102, 0.08], [0.108, 0.135], [0.099, 0.136], [0.092, 0.08], [0.075, 0.03], [0, 0.018]]);
   const potSpout = useTube([[-0.14, 0.09, 0], [-0.21, 0.13, 0], [-0.235, 0.21, 0], [-0.275, 0.245, 0]], 0.022);
   const potHandle = useTube([[0.14, 0.21, 0], [0.235, 0.215, 0], [0.255, 0.12, 0], [0.15, 0.065, 0]], 0.018);
 
@@ -1389,20 +1327,7 @@ function TeaSet({
 
       {/* Teacup & Saucer */}
       <group position={[-0.12, 0.02, 0.24]}>
-        <mesh geometry={saucer} position={[0, -0.012, 0]} receiveShadow castShadow>
-          <meshPhysicalMaterial color="#ece5da" roughness={0.18} clearcoat={1} side={THREE.DoubleSide} />
-        </mesh>
-        <mesh geometry={cup} position={[0, 0.012, 0]} castShadow>
-          <meshPhysicalMaterial color="#2c3b37" roughness={0.18} clearcoat={1} side={THREE.DoubleSide} />
-        </mesh>
-        <mesh position={[0.108, 0.082, 0]} rotation={[0, 0, -Math.PI / 2]}>
-          <torusGeometry args={[0.036, 0.01, 10, 24, Math.PI]} />
-          <meshPhysicalMaterial color="#2c3b37" roughness={0.18} clearcoat={1} />
-        </mesh>
-        <mesh position={[0, 0.128, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.095, 32]} />
-          <meshPhysicalMaterial color="#6b3a1c" roughness={0.04} clearcoat={1} />
-        </mesh>
+        <Model file="DiffuseTransmissionTeacup" height={0.15} />
         <group ref={steamRef}>
           {wisps.map((w, i) => (
             <mesh key={i} position={[w.x, 0.18, w.z]}>
@@ -1644,7 +1569,7 @@ function PolaroidWallCard({
       </mesh>
       <mesh position={[0, 0.022, 0.008]}>
         <planeGeometry args={[photoW, photoH]} />
-        <meshStandardMaterial map={tex} roughness={0.78} />
+        <meshBasicMaterial map={tex} color="#e4ded4" toneMapped={false} />
       </mesh>
       {/* Washi tape */}
       <mesh position={[0, cardH / 2 - 0.004, 0.01]} rotation={[0, 0, rot > 0 ? -0.1 : 0.1]}>
@@ -1724,29 +1649,9 @@ function WallPolaroids({
 function ScatteredPetals() {
   const petals = useMemo(
     () => [
-      // Around the CD jewel case (front center)
-      [-0.62, 0.936, 0.72, 0.4,  0.038],
-      [-0.28, 0.936, 0.84, 1.1,  0.032],
-      [ 0.08, 0.936, 0.76, 2.2,  0.042],
-      [ 0.44, 0.936, 0.68, 0.8,  0.034],
-      [-0.18, 0.936, 0.52, 1.7,  0.036],
-      [ 0.22, 0.936, 0.42, 2.9,  0.028],
-      // Near notebook area (left front)
-      [-1.75, 0.936, 0.15, 0.4,  0.034],
-      [-1.05, 0.936, 0.08, 1.1,  0.028],
-      [-0.85, 0.936, 0.38, 2.2,  0.038],
-      // Near teacup / candle (right center)
-      [ 0.95, 0.936, 0.18, 0.3,  0.03 ],
-      [ 1.15, 0.936, 0.42, 1.4,  0.036],
-      [ 1.35, 0.936, 0.08, 2.5,  0.032],
-      // Cake side (far right)
-      [ 1.82, 0.936, 0.48, 1.4,  0.038],
-      [ 2.12, 0.936, 0.22, 2.5,  0.030],
-      // Deep counter near walls
-      [-1.95, 0.936, -0.35, 0.9, 0.034],
-      [ 0.55, 0.936, -0.55, 1.6, 0.028],
-      [-0.35, 0.936, -0.42, 0.7, 0.036],
-      [ 1.05, 0.936, -0.68, 2.1, 0.030],
+      [0.66, 0.933, -0.82, 0.4, 0.026],
+      [0.9, 0.933, -0.76, 1.9, 0.022],
+      [0.72, 0.933, -0.66, 2.7, 0.02],
     ],
     []
   );
@@ -1770,372 +1675,6 @@ function ScatteredPetals() {
   );
 }
 
-function useCassetteLabels(cassettes: MemoryCassette[]) {
-  const [labels, setLabels] = useState<Record<string, THREE.CanvasTexture>>({});
-
-  useEffect(() => {
-    let active = true;
-    const created: THREE.CanvasTexture[] = [];
-    const nextMap: Record<string, THREE.CanvasTexture> = {};
-
-    const drawBaseLabel = (ctx: CanvasRenderingContext2D, cassette: MemoryCassette, img?: HTMLImageElement) => {
-      ctx.fillStyle = '#efe5d2';
-      ctx.fillRect(0, 0, 256, 320);
-      if (img) {
-        const areaW = 228;
-        const areaH = 228;
-        const scale = Math.max(areaW / img.width, areaH / img.height);
-        const w = img.width * scale;
-        const h = img.height * scale;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(14, 14, areaW, areaH);
-        ctx.clip();
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 14 + (areaW - w) / 2, 14 + (areaH - h) / 2, w, h);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = '#244c33';
-        ctx.fillRect(14, 14, 228, 228);
-        ctx.fillStyle = '#f5efe2';
-        ctx.font = 'bold 20px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(cassette.label.slice(0, 14), 128, 128);
-      }
-      ctx.fillStyle = '#362b22';
-      ctx.font = 'italic 22px Georgia';
-      ctx.textAlign = 'center';
-      ctx.fillText(cassette.title.slice(0, 18), 128, 282);
-    };
-
-    cassettes.slice(0, 3).forEach((cassette) => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 320;
-      const ctx = canvas.getContext('2d')!;
-      drawBaseLabel(ctx, cassette);
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 8;
-      created.push(tex);
-      nextMap[cassette.id] = tex;
-
-      const imgSrc = (cassette.cover || (cassette.type === 'image' ? cassette.src : '')).trim();
-      if (imgSrc) {
-        const img = new Image();
-        img.onload = () => {
-          if (!active) return;
-          drawBaseLabel(ctx, cassette, img);
-          tex.needsUpdate = true;
-        };
-        img.src = imgSrc;
-      }
-    });
-
-    setLabels(nextMap);
-    return () => {
-      active = false;
-      created.forEach((t) => t.dispose());
-    };
-  }, [cassettes]);
-
-  return labels;
-}
-
-/** Subtle interactive cassette discs placed near the player when configured. */
-function MemoryDiscs({
-  cassettes,
-  activeCassette,
-  undiscovered,
-  onDropCassette,
-  cassetteSlotRef,
-  playerScreenRef,
-  onDraggingChange,
-  onHoverSlotChange,
-  propDraggingRef,
-}: {
-  cassettes: MemoryCassette[];
-  activeCassette: MemoryCassette | null;
-  undiscovered: boolean;
-  onDropCassette: (cassette: MemoryCassette) => void;
-  cassetteSlotRef: RefObject<THREE.Mesh>;
-  playerScreenRef: RefObject<THREE.Mesh>;
-  onDraggingChange: (dragging: boolean) => void;
-  onHoverSlotChange: (hovering: boolean) => void;
-  propDraggingRef: MutableRefObject<boolean>;
-}) {
-  const { camera, gl } = useThree();
-  const labelTextures = useCassetteLabels(cassettes);
-  const cassetteTrayRef = useRef<THREE.Group>(null);
-  const cassetteRefs = useRef<Record<string, THREE.Group | null>>({});
-  const targetPositions = useRef<Record<string, THREE.Vector3>>({});
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
-
-  const raycaster = useMemo(() => new THREE.Raycaster(), []);
-  const tempVec = useMemo(() => new THREE.Vector3(), []);
-  const tempNdc = useMemo(() => new THREE.Vector2(), []);
-
-  const dragRef = useRef<{
-    id: string;
-    pointerId: number;
-    plane: THREE.Plane;
-    startClientX: number;
-    startClientY: number;
-    moved: boolean;
-  } | null>(null);
-
-  const clientToNdc = (clientX: number, clientY: number, out: THREE.Vector2) => {
-    const rect = gl.domElement.getBoundingClientRect();
-    if (!rect.width || !rect.height) return out.set(0, 0);
-    out.set(
-      ((clientX - rect.left) / rect.width) * 2 - 1,
-      -((clientY - rect.top) / rect.height) * 2 + 1
-    );
-    return out;
-  };
-
-  const isOverPlayerMesh = (
-    mesh: THREE.Mesh | null,
-    corners: [number, number, number][],
-    pointer: THREE.Vector2,
-    padding: number
-  ) => {
-    if (!mesh) return false;
-    mesh.updateWorldMatrix(true, false);
-    const projectedCorners = corners.map(([x, y, z]) =>
-      mesh.localToWorld(new THREE.Vector3(x, y, z)).project(camera)
-    );
-    const xs = projectedCorners.map((point) => point.x);
-    const ys = projectedCorners.map((point) => point.y);
-    return (
-      pointer.x >= Math.min(...xs) - padding &&
-      pointer.x <= Math.max(...xs) + padding &&
-      pointer.y >= Math.min(...ys) - padding &&
-      pointer.y <= Math.max(...ys) + padding
-    );
-  };
-
-  const isOverTarget = (pointer: THREE.Vector2, cassetteObj: THREE.Group | null) => {
-    const overSlot = isOverPlayerMesh(
-      cassetteSlotRef.current,
-      [[-0.36, -0.14, 0], [-0.36, 0.14, 0], [0.36, -0.14, 0], [0.36, 0.14, 0]],
-      pointer,
-      0.09
-    );
-    const overScreen = isOverPlayerMesh(
-      playerScreenRef.current,
-      [[-0.52, -0.32, 0], [-0.52, 0.32, 0], [0.52, -0.32, 0], [0.52, 0.32, 0]],
-      pointer,
-      0.09
-    );
-    if (overSlot || overScreen) return true;
-    if (cassetteObj && cassetteSlotRef.current) {
-      const cPos = new THREE.Vector3();
-      const sPos = new THREE.Vector3();
-      cassetteObj.getWorldPosition(cPos);
-      cassetteSlotRef.current.getWorldPosition(sPos);
-      if (cPos.distanceTo(sPos) < 1.0) return true;
-    }
-    return false;
-  };
-
-  // Attach window-level move/up/cancel listeners while dragging a cassette so fast mouse/touch moves never drop
-  useEffect(() => {
-    const element = gl.domElement;
-
-    const handlePointerMove = (event: PointerEvent) => {
-      const drag = dragRef.current;
-      if (!drag || drag.pointerId !== event.pointerId || !cassetteTrayRef.current) return;
-
-      const ndc = clientToNdc(event.clientX, event.clientY, tempNdc);
-      raycaster.setFromCamera(ndc, camera);
-      const worldPoint = raycaster.ray.intersectPlane(drag.plane, tempVec);
-      if (worldPoint) {
-        worldPoint.x = THREE.MathUtils.clamp(worldPoint.x, -2.2, 2.2);
-        worldPoint.z = THREE.MathUtils.clamp(worldPoint.z, -1.5, 1.3);
-        cassetteTrayRef.current.updateWorldMatrix(true, false);
-        const localPoint = cassetteTrayRef.current.worldToLocal(worldPoint.clone());
-        targetPositions.current[drag.id] = localPoint;
-      }
-
-      if (!drag.moved) {
-        const dist = Math.hypot(event.clientX - drag.startClientX, event.clientY - drag.startClientY);
-        if (dist > 7) drag.moved = true;
-      }
-
-      const object = cassetteRefs.current[drag.id] ?? null;
-      onHoverSlotChange(drag.moved && isOverTarget(ndc, object));
-      document.body.style.cursor = 'grabbing';
-    };
-
-    const finishDrag = (event: PointerEvent, allowInsert: boolean) => {
-      const drag = dragRef.current;
-      if (!drag || drag.pointerId !== event.pointerId) return;
-
-      const cassette = cassettes.find((item) => item.id === drag.id);
-      const object = cassetteRefs.current[drag.id] ?? null;
-      const ndc = clientToNdc(event.clientX, event.clientY, tempNdc);
-      const shouldInsert = Boolean(cassette && allowInsert && (!drag.moved || isOverTarget(ndc, object)));
-
-      const index = cassettes.findIndex((item) => item.id === drag.id);
-      if (index >= 0) {
-        targetPositions.current[drag.id] = new THREE.Vector3(index * 0.48, 0.04, 0);
-      }
-
-      dragRef.current = null;
-      propDraggingRef.current = false;
-      setDraggingId(null);
-      onDraggingChange(false);
-      onHoverSlotChange(false);
-      document.body.style.cursor = 'auto';
-
-      try {
-        if (element.hasPointerCapture(event.pointerId)) {
-          element.releasePointerCapture(event.pointerId);
-        }
-      } catch {
-        // Pointer was already released.
-      }
-
-      if (shouldInsert && cassette) onDropCassette(cassette);
-    };
-
-    const onUp = (event: PointerEvent) => finishDrag(event, true);
-    const onCancel = (event: PointerEvent) => finishDrag(event, false);
-
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onCancel);
-
-    return () => {
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onCancel);
-    };
-  });
-
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05);
-    cassettes.slice(0, 3).forEach((cassette, index) => {
-      const obj = cassetteRefs.current[cassette.id];
-      if (!obj) return;
-      const isDragged = draggingId === cassette.id;
-      const isHovered = hoveredId === cassette.id && !draggingId;
-      const restY = isHovered ? 0.065 : 0.04;
-      const goal = targetPositions.current[cassette.id] ?? new THREE.Vector3(index * 0.48, restY, 0);
-      if (!isDragged) {
-        goal.set(index * 0.48, restY, 0);
-      }
-      obj.position.lerp(goal, Math.min(1, dt * (isDragged ? 24 : 12)));
-      obj.rotation.x = THREE.MathUtils.damp(obj.rotation.x, isDragged ? -0.18 : 0, 12, dt);
-      const targetScale = isDragged ? 1.07 : isHovered ? 1.03 : 1;
-      const s = THREE.MathUtils.damp(obj.scale.x, targetScale, 12, dt);
-      obj.scale.setScalar(s);
-    });
-  });
-
-  return (
-    <group ref={cassetteTrayRef} position={[-1.06, 0.945, 0.14]}>
-      {cassettes.slice(0, 3).map((cassette, index) => {
-        const isActive = activeCassette?.id === cassette.id;
-        const isHovered = hoveredId === cassette.id && !draggingId;
-        return (
-          <group
-            key={cassette.id}
-            ref={(node) => {
-              cassetteRefs.current[cassette.id] = node;
-            }}
-            position={[index * 0.48, 0.04, 0]}
-            onPointerDown={(e: ThreeEvent<PointerEvent>) => {
-              e.stopPropagation();
-              propDraggingRef.current = true;
-              const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.16);
-              dragRef.current = {
-                id: cassette.id,
-                pointerId: e.pointerId,
-                plane,
-                startClientX: e.nativeEvent.clientX,
-                startClientY: e.nativeEvent.clientY,
-                moved: false,
-              };
-              if (cassetteTrayRef.current) {
-                cassetteTrayRef.current.updateWorldMatrix(true, false);
-                const ndc = clientToNdc(e.nativeEvent.clientX, e.nativeEvent.clientY, tempNdc);
-                raycaster.setFromCamera(ndc, camera);
-                const wp = raycaster.ray.intersectPlane(plane, tempVec);
-                if (wp) {
-                  targetPositions.current[cassette.id] = cassetteTrayRef.current.worldToLocal(wp.clone());
-                }
-              }
-              try {
-                gl.domElement.setPointerCapture(e.pointerId);
-              } catch {
-                // Best-effort pointer capture.
-              }
-              setDraggingId(cassette.id);
-              onDraggingChange(true);
-              document.body.style.cursor = 'grabbing';
-            }}
-            onPointerOver={(e) => {
-              e.stopPropagation();
-              if (!dragRef.current) {
-                setHoveredId(cassette.id);
-                document.body.style.cursor = 'grab';
-              }
-            }}
-            onPointerOut={() => {
-              setHoveredId((current) => (current === cassette.id ? null : current));
-              if (!dragRef.current) document.body.style.cursor = 'auto';
-            }}
-          >
-            <mesh castShadow receiveShadow>
-              <boxGeometry args={[0.42, 0.07, 0.28]} />
-              <meshStandardMaterial
-                color={isActive ? '#244c33' : index === 0 ? '#603b34' : '#35443d'}
-                roughness={0.4}
-                metalness={0.14}
-              />
-            </mesh>
-            <mesh position={[0, 0.037, 0]}>
-              <boxGeometry args={[0.35, 0.012, 0.21]} />
-              <meshStandardMaterial color="#292b28" roughness={0.62} />
-            </mesh>
-            {[-0.115, 0.115].map((x, reelIndex) => (
-              <group key={reelIndex} position={[x, 0.045, -0.062]} rotation={[-Math.PI / 2, 0, 0]}>
-                <mesh>
-                  <ringGeometry args={[0.032, 0.05, 20]} />
-                  <meshStandardMaterial color="#b2a48c" metalness={0.38} roughness={0.32} side={THREE.DoubleSide} />
-                </mesh>
-                <mesh position={[0, 0, 0.002]}>
-                  <circleGeometry args={[0.017, 14]} />
-                  <meshStandardMaterial color="#e1d3b9" side={THREE.DoubleSide} />
-                </mesh>
-              </group>
-            ))}
-            <mesh position={[0, 0.046, 0.032]}>
-              <boxGeometry args={[0.145, 0.012, 0.18]} />
-              <meshStandardMaterial map={labelTextures[cassette.id]} roughness={0.72} />
-            </mesh>
-            {undiscovered && index === 0 && !draggingId && (
-              <mesh position={[0, 0.12, 0]}>
-                <sphereGeometry args={[0.022, 10, 10]} />
-                <meshBasicMaterial color="#ffe49e" transparent opacity={0.78} />
-              </mesh>
-            )}
-            {isHovered && (
-              <Html position={[0, 0.16, 0]} center zIndexRange={[24, 0]} style={{ pointerEvents: 'none' }}>
-                <div className="hotspot-label">{cassette.title} · Seret atau klik</div>
-              </Html>
-            )}
-          </group>
-        );
-      })}
-    </group>
-  );
-}
-
 /** Subtle warm atmospheric dust motes drifting across the flat. */
 function AmbientRoomMotes({ lampOn }: { lampOn: boolean }) {
   const groupRef = useRef<THREE.Group>(null);
@@ -2147,7 +1686,7 @@ function AmbientRoomMotes({ lampOn }: { lampOn: boolean }) {
         z: -0.9 + ((i * 59) % 100) * 0.075,
         speed: 0.25 + (i % 5) * 0.08,
         phase: i * 0.9,
-        size: 0.009 + (i % 3) * 0.004,
+        size: 0.0025 + (i % 3) * 0.001,
       })),
     []
   );
@@ -2235,11 +1774,10 @@ function RoomLighting({ zone, lampOn }: { zone: RoomZoneId; lampOn: boolean }) {
 function SceneContents(
   props: SceneProps & { propDraggingRef: MutableRefObject<boolean>; doorOpen: boolean; onToggleDoor: () => void }
 ) {
-  const cassetteSlotRef = useRef<THREE.Mesh>(null);
+  const dropTargetRef = useRef<THREE.Group>(null);
   const playerScreenRef = useRef<THREE.Mesh>(null);
   const [isDraggingCassette, setIsDraggingCassette] = useState(false);
   const [isHoveringSlot, setIsHoveringSlot] = useState(false);
-  const memoryTextures = useMemoryTextures(props.photos);
   const discoveredSet = useMemo(() => new Set<MomentId>(props.discovered), [props.discovered]);
 
 
@@ -2259,11 +1797,10 @@ function SceneContents(
         onStop={props.onStopCassette}
         activeCassette={props.activeCassette}
         playbackState={props.tvPlaybackState}
-        cassetteSlotRef={cassetteSlotRef}
+        dropTargetRef={dropTargetRef}
         playerScreenRef={playerScreenRef}
         isDraggingCassette={isDraggingCassette}
         isHoveringSlot={isHoveringSlot}
-        coverTexture={memoryTextures[2] || memoryTextures[0]}
       />
 
       <PastelMemoryBoxes undiscovered={!discoveredSet.has('desk-book')} onClick={props.onOpenBook} />
@@ -2294,13 +1831,18 @@ function SceneContents(
         onOpenHandheld={props.onOpenHandheld}
       />
       <ScatteredPetals />
-      <MemoryDiscs
+      <OpenAlbum
+        photos={props.photos}
+        coverColor={giftConfig.book.coverColor}
+        undiscovered={!discoveredSet.has('desk-book')}
+        onOpen={props.onOpenBook}
+      />
+      <CassetteDeck
         cassettes={props.cassettes}
         activeCassette={props.activeCassette}
         undiscovered={!discoveredSet.has('desk-cassette')}
-        onDropCassette={props.onDropCassette}
-        cassetteSlotRef={cassetteSlotRef}
-        playerScreenRef={playerScreenRef}
+        onInsert={props.onDropCassette}
+        dropTargetRef={dropTargetRef}
         onDraggingChange={setIsDraggingCassette}
         onHoverSlotChange={setIsHoveringSlot}
         propDraggingRef={props.propDraggingRef}
@@ -2342,7 +1884,7 @@ function SceneContents(
       />
       {/* Reach points for props that are clicked or dragged directly */}
       <Interactable
-        position={[-0.6, 1.0, 0.14]}
+        position={[-0.82, 1.0, 0.2]}
         label="Putar kaset berikutnya"
         onActivate={() => {
           const list = props.cassettes.slice(0, 3);
@@ -2351,6 +1893,13 @@ function SceneContents(
         }}
       />
       <Interactable position={[-1.4, 2.05, -0.6]} label="Lihat foto di dinding" onActivate={() => props.onOpenPhoto(0)} />
+      <Buddy
+        walking={props.walking}
+        zone={props.zone}
+        paused={props.paused}
+        doorOpen={props.doorOpen}
+        onTalk={props.onTalkBuddy}
+      />
       <AmbientRoomMotes lampOn={props.lampOn} />
       {/* Warm counter bounce glow */}
       <mesh position={[0, 0.934, -0.15]} rotation={[-Math.PI / 2, 0, 0]}>

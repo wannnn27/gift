@@ -32,3 +32,17 @@ export function useWalkPrompt() {
     () => prompt
   );
 }
+
+/** Where the player's character is, so other characters can notice her. */
+export const playerState = { x: 0, z: 0, face: 0, active: false };
+
+/** Shared signals between the chat window, Kiko and the player's character. */
+export const buddyBus = {
+  chatOpen: false,
+  /** Kiko keeps talking (mouth + nods) until this timestamp (ms). */
+  speakUntil: 0,
+  follow: false,
+  highFive: 0,
+  /** Bumped by the chat so Kiko can react with a short bubble. */
+  cheer: 0,
+};

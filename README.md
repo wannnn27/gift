@@ -195,9 +195,4 @@ A possible future source for additional room dressing is [Kenney Furniture Kit](
 
 ## Validation status
 
-- The supplied video was inspected at multiple timestamps. The scene composition follows its tiled corner wall, central retro device, walnut desk, wall lights and small keepsakes.
-- TypeScript/TSX syntax parsing and CSS structure checks were run after the scrapbook expansion.
-- The included GLB files were checked for geometry and bounds during the previous project pass.
-- A full Vite production build and browser interaction/screenshot pass could not be completed in this environment because npm package installation timed out while the package registry was unavailable. Run `npm install` and `npm run build` in an environment with registry access before publishing. Do not treat the source-level checks as a substitute for runtime QA.
-#   m b u l l  
- 
+`npm run build` passes (TypeScript + Vite). The cassette drag was exercised end to end with a mouse and with real touch events on a phone-sized viewport, and Kiko's chat, keyword actions, walk-mode greeting and the intro-to-room sequence were run in headless Chromium (software GL, so frame rates there say nothing about real devices). Photos `memory-01` to `memory-05` are small originals (234–320 px wide) and will look soft when enlarged; replace them with larger files of the same names for sharper results.

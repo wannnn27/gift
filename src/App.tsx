@@ -8,9 +8,11 @@ import BookExperience from './components/BookExperience';
 import MessageModal from './components/MessageModal';
 import JournalModal from './components/JournalModal';
 import NightTerraceFinale from './components/NightTerraceFinale';
-import giftConfig from './data/giftConfig';
+import BuddyChat from './components/BuddyChat';
+import giftConfig, { type BuddyAction } from './data/giftConfig';
 import { ZONE_ORDER } from './data/roomLayout';
 import WalkControls from './walk/WalkControls';
+import { buddyBus } from './walk/walkStore';
 import { useRoomExperience } from './hooks/useRoomExperience';
 
 const BedroomScene = lazy(() => import('./components/BedroomScene'));
@@ -24,9 +26,12 @@ export default function App() {
   const { gift, room, roomState, actions, isFinaleReady } = useRoomExperience();
   const [hasEnteredRoom, setHasEnteredRoom] = useState(askedToEnterRoom);
   const [shouldPreloadRoom, setShouldPreloadRoom] = useState(askedToEnterRoom);
+  const [introMounted, setIntroMounted] = useState(() => !askedToEnterRoom());
 
   const [walking, setWalking] = useState(false);
-  const paused = Boolean(gift.activeModal) || room.terraceOpen;
+  const [buddyOpen, setBuddyOpen] = useState(false);
+  const [buddyFollowing, setBuddyFollowing] = useState(false);
+  const paused = Boolean(gift.activeModal) || room.terraceOpen || buddyOpen;
 
   const enterRoom = useCallback(() => {
     setShouldPreloadRoom(true);
@@ -34,14 +39,63 @@ export default function App() {
     gift.startExperience();
   }, [gift.startExperience]);
 
+  // The prologue stays above the room while it fades, so there is no hard cut.
+  useEffect(() => {
+    if (!hasEnteredRoom) return;
+    const timer = window.setTimeout(() => setIntroMounted(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [hasEnteredRoom]);
+
   const handleRestart = useCallback(() => {
     setHasEnteredRoom(false);
+    setIntroMounted(true);
     setShouldPreloadRoom(false);
     room.resetRoom();
     gift.restartExperience();
   }, [gift.restartExperience, room.resetRoom]);
 
   const bookPhotos = giftConfig.book.photoPages.length ? giftConfig.book.photoPages : giftConfig.gallery.photos;
+
+  const talkToBuddy = useCallback(() => {
+    if (!gift.activeModal && !room.terraceOpen) setBuddyOpen(true);
+  }, [gift.activeModal, room.terraceOpen]);
+  const closeBuddy = useCallback(() => setBuddyOpen(false), []);
+
+  const handleBuddyAction = useCallback(
+    (action: BuddyAction) => {
+      switch (action) {
+        case 'playCassette':
+          actions.spinCassette(giftConfig.book.cassettes[0]);
+          setBuddyOpen(false);
+          break;
+        case 'toggleLamp':
+          actions.toggleLamp();
+          break;
+        case 'openBook':
+          setBuddyOpen(false);
+          actions.openBook();
+          break;
+        case 'openTea':
+          setBuddyOpen(false);
+          actions.openTea();
+          break;
+        case 'openLetter':
+          setBuddyOpen(false);
+          actions.openLetter();
+          break;
+        case 'follow':
+        case 'stopFollow':
+          buddyBus.follow = action === 'follow';
+          setBuddyFollowing(buddyBus.follow);
+          if (action === 'follow') setBuddyOpen(false);
+          break;
+        case 'highFive':
+          buddyBus.highFive += 1;
+          break;
+      }
+    },
+    [actions]
+  );
 
   const { closeModal, stepZone, resetView, enterZone, closeTerrace, openDoor } = actions;
 
@@ -57,7 +111,7 @@ export default function App() {
           return;
         }
       }
-      if (!hasEnteredRoom || gift.activeModal || room.terraceOpen) return;
+      if (!hasEnteredRoom || gift.activeModal || room.terraceOpen || buddyOpen) return;
       // While walking, letters and arrows steer the character instead.
       if (walking && !/^[1-5]$/.test(event.key)) return;
       if (event.key === 'ArrowLeft' || event.key === 'a' || event.key === 'A') {
@@ -74,7 +128,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleGlobalKey);
     return () => window.removeEventListener('keydown', handleGlobalKey);
-  }, [walking, gift.activeModal, hasEnteredRoom, room.terraceOpen, closeModal, closeTerrace, stepZone, resetView, enterZone]);
+  }, [walking, buddyOpen, gift.activeModal, hasEnteredRoom, room.terraceOpen, closeModal, closeTerrace, stepZone, resetView, enterZone]);
 
   return (
     <main className={`app-shell ${walking ? 'is-walking' : ''}`} style={{ backgroundColor: giftConfig.theme.background }}>
@@ -123,6 +177,7 @@ export default function App() {
               onOpenDoor={actions.openDoor}
               onTakeKeys={actions.takeKeys}
               onLookMirror={actions.lookMirror}
+              onTalkBuddy={talkToBuddy}
             />
           </Suspense>
         </div>
@@ -181,6 +236,10 @@ export default function App() {
           }}
           onRestartAll={handleRestart}
         />
+      )}
+
+      {hasEnteredRoom && buddyOpen && !gift.activeModal && (
+        <BuddyChat walking={walking} following={buddyFollowing} onAction={handleBuddyAction} onClose={closeBuddy} />
       )}
 
       {hasEnteredRoom && (
@@ -264,8 +323,9 @@ export default function App() {
         </>
       )}
 
-      {!hasEnteredRoom && (
+      {introMounted && (
         <FloralIntroduction
+          leaving={hasEnteredRoom}
           onPrimeAudio={gift.startExperience}
           onPreloadRoom={() => setShouldPreloadRoom(true)}
           onComplete={enterRoom}

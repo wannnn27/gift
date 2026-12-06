@@ -180,7 +180,7 @@ export const MOMENTS: Moment[] = [
     zone: 'meja',
     label: 'Kaset kenangan',
     note: 'Suara dan gambar yang bisa diputar ulang kapan saja lewat pemutar di tengah meja.',
-    hint: 'Seret atau klik kaset ke pemutar portabel.',
+    hint: 'Seret atau klik kaset ke pemutar DVD.',
   },
   {
     id: 'desk-tea',

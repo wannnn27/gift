@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ROOM, type RoomZoneId } from '../data/roomLayout';
 import { BODY_RADIUS, STAND_SPOTS, isWalkable, nearestZone } from './collision';
 import Character, { type CharacterRig } from './Character';
-import { interactables, setPrompt, walkInput, type Interactable } from './walkStore';
+import { buddyBus, interactables, playerState, setPrompt, walkInput, type Interactable } from './walkStore';
 
 const SPEED = 1.9;
 const RUN = 1.7;
@@ -48,6 +48,7 @@ export default function Walker({ zone, resetToken, paused, fov, propDraggingRef,
     selected: 0,
     handledInteract: walkInput.interact,
     handledCycle: walkInput.cycle,
+    handledFive: buddyBus.highFive,
   });
   const keys = useRef(new Set<string>());
   const pausedRef = useRef(paused);
@@ -177,6 +178,15 @@ export default function Walker({ zone, resetToken, paused, fov, propDraggingRef,
       }
     }
 
+    playerState.x = s.x;
+    playerState.z = s.z;
+    playerState.face = s.face - Math.PI / 2;
+    playerState.active = true;
+    if (buddyBus.highFive !== s.handledFive) {
+      s.handledFive = buddyBus.highFive;
+      s.reach = 1;
+    }
+
     // ── Pose ──
     const moving = walked > 0.002;
     s.stride += walked * 7.5;
@@ -264,6 +274,13 @@ export default function Walker({ zone, resetToken, paused, fov, propDraggingRef,
     perspective.fov = THREE.MathUtils.damp(perspective.fov, fov, 6, dt);
     perspective.updateProjectionMatrix();
   });
+
+  useEffect(
+    () => () => {
+      playerState.active = false;
+    },
+    []
+  );
 
   const walkTo = (event: ThreeEvent<MouseEvent>) => {
     if (event.delta > 6 || pausedRef.current) return;

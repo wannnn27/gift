@@ -50,7 +50,7 @@ function BookPhoto({ photo, onClick }: { photo: MemoryPhoto; onClick: () => void
             src={photo.src}
             alt=""
             aria-hidden="true"
-            loading="lazy"
+            decoding="async"
           />
         )}
         {failed ? (
@@ -60,7 +60,6 @@ function BookPhoto({ photo, onClick }: { photo: MemoryPhoto; onClick: () => void
             className="book-photo-img"
             src={photo.src}
             alt={photo.caption}
-            loading="lazy"
             decoding="async"
             onError={() => setFailed(true)}
           />
@@ -91,6 +90,21 @@ export default function BookExperience({ photos, cassettes, onOpenPhoto, onPlayC
   }, [photoSpreadCount, photos.length]);
 
   const [spread, setSpread] = useState(0);
+
+  // Lazy images inside the page-turn container may never load, so fetch them all up front.
+  useEffect(() => {
+    const preloaded = photos.map((photo) => {
+      const image = new Image();
+      image.decoding = 'async';
+      image.src = photo.src;
+      return image;
+    });
+    return () => {
+      preloaded.forEach((image) => {
+        image.src = '';
+      });
+    };
+  }, [photos]);
   const [turning, setTurning] = useState<'next' | 'previous' | null>(null);
   const turnTimersRef = useRef<number[]>([]);
   const [notes, setNotes] = useState<PersonalNote[]>(readNotes);
@@ -318,7 +332,7 @@ export default function BookExperience({ photos, cassettes, onOpenPhoto, onPlayC
               </button>
             ))}
             <small className="page-hint">
-              Klik kaset di atas atau seret kaset di meja menuju pemutar portabel.
+              Klik kaset di atas atau seret kaset di meja menuju pemutar DVD.
             </small>
           </div>
         );

@@ -136,7 +136,7 @@ export default function MemoryGallery({
                   className={`gallery-thumb ${index === safeIndex ? 'is-active' : ''}`}
                   onClick={() => onSelectPhoto(index)}
                 >
-                  <img src={item.src} alt="" loading="lazy" />
+                  <img src={item.src} alt="" decoding="async" />
                 </button>
               ))}
             </div>

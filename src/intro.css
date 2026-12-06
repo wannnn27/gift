@@ -1,0 +1,142 @@
+/* Cinematic prologue: candle-lit backdrop that matches the room it leads into. */
+.floral-introduction {
+  --glow: rgba(255, 190, 110, 0.2);
+  color: #f6ead3;
+  background: #120d0a;
+}
+
+/* ── Sealed envelope ── */
+.floral-introduction .envelope-cover {
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 42%, rgba(255, 182, 100, 0.2), transparent 70%),
+    radial-gradient(ellipse at 50% 38%, #4a3427 0%, #251a14 52%, #0f0a07 100%);
+}
+.floral-introduction .cover-grain { opacity: 0.32; mix-blend-mode: soft-light; }
+.floral-introduction .cover-topline,
+.floral-introduction .cover-footer { color: rgba(246, 230, 205, 0.62); }
+.floral-introduction .cover-topline span { background: rgba(246, 230, 205, 0.35); }
+.floral-introduction .envelope-script {
+  color: #f9ecd4;
+  text-shadow: 0 2px 24px rgba(255, 170, 90, 0.35);
+  animation: intro-rise 1.2s 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.floral-introduction .envelope-intro-copy p {
+  color: rgba(246, 232, 208, 0.78);
+  animation: intro-rise 1.2s 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.floral-introduction .envelope-tap-hint {
+  color: #fff6e6;
+  background: rgba(36, 76, 51, 0.92);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 226, 170, 0.25);
+  animation: intro-rise 1.2s 0.95s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.floral-introduction .paper-envelope {
+  filter: drop-shadow(0 28px 38px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 60px rgba(255, 170, 90, 0.18));
+}
+.floral-introduction .envelope-seal { background: #8d2f35; box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.35), 0 4px 10px rgba(0, 0, 0, 0.35); }
+@keyframes intro-rise {
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+}
+
+/* ── Letter and bloom share one continuous scene ── */
+.floral-introduction .opening-letter-scene,
+.floral-introduction .opening-letter-scene.is-blooming {
+  background:
+    radial-gradient(ellipse 55% 60% at 50% 46%, rgba(255, 190, 110, 0.22), transparent 72%),
+    radial-gradient(ellipse at 50% 42%, #3d2c22 0%, #1f1510 58%, #0d0806 100%);
+}
+.floral-introduction .opening-letter-card {
+  background: linear-gradient(168deg, #fffaf0 0%, #f6ecd6 100%);
+  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.55), 0 0 90px rgba(255, 180, 100, 0.18), inset 0 0 0 1px rgba(150, 110, 60, 0.12);
+  animation: letter-slide-in 1.1s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.7s ease;
+}
+@keyframes letter-slide-in {
+  from { opacity: 0; transform: translateY(46px) rotate(-0.8deg) scale(0.96); }
+}
+.floral-introduction .opening-letter-scene.is-blooming .opening-letter-card {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(0.94);
+  animation: none;
+}
+.floral-introduction--dissolving .opening-letter-card {
+  opacity: 0 !important;
+  transform: translateY(-14px) scale(0.9) !important;
+}
+.floral-introduction .opening-letter-scene.is-blooming .blooming-botanicals {
+  pointer-events: auto;
+  z-index: 1;
+}
+.floral-introduction .opening-letter-scene.is-blooming .blooming-botanicals {
+  animation: bouquet-fade-in 1.4s ease-out both;
+}
+.floral-introduction--dissolving .blooming-botanicals {
+  opacity: 0;
+  transform: scale(1.1);
+  transition: opacity 1s ease 0.15s, transform 1.2s ease;
+}
+
+.letter-actions {
+  margin-top: 12px;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  min-height: 44px;
+}
+.bloom-whisper {
+  max-width: 34ch;
+  min-height: 2.6em;
+  margin: 0;
+  color: #6c5a46;
+  font: italic 500 17px/1.4 var(--font-display);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+.bloom-whisper.is-visible { opacity: 1; transform: none; }
+.letter-actions .enter-room-button {
+  position: static;
+  transform: translateY(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s ease 0.15s, transform 0.7s ease 0.15s, background 0.18s ease, box-shadow 0.3s ease;
+  box-shadow: 0 10px 26px rgba(36, 76, 51, 0.32);
+}
+.letter-actions .enter-room-button.is-visible {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  animation: continue-breathe 2.8s 1s ease-in-out infinite;
+}
+.letter-actions .enter-room-button.is-visible:hover { transform: translateY(-2px); animation: none; }
+@keyframes continue-breathe {
+  50% { box-shadow: 0 10px 26px rgba(36, 76, 51, 0.32), 0 0 0 9px rgba(36, 76, 51, 0.1); }
+}
+.opening-letter-scene.is-blooming .letter-card-signature { margin-top: 14px; }
+.opening-letter-scene.is-blooming .letter-card-rule { opacity: 0.6; }
+
+/* ── Leaving the prologue: it dissolves over the room instead of cutting away ── */
+.floral-introduction.floral-introduction--leaving {
+  opacity: 0;
+  transform: none;
+  pointer-events: none;
+  background: #120d0a;
+  transition: opacity 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.1s;
+}
+.floral-introduction--leaving .opening-letter-scene { filter: blur(6px); transition: filter 1.4s ease; }
+
+/* The room eases in with a slow push-in, under the fading prologue. */
+.scene-frame--visible canvas { animation: room-dolly 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes room-dolly {
+  from { transform: scale(1.09); filter: brightness(0.55) saturate(0.85); }
+  to { transform: scale(1); filter: none; }
+}
+
+@media (max-height: 760px) {
+  .floral-introduction .opening-letter-scene.is-blooming .opening-letter-card { transform: scale(0.84); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floral-introduction *, .scene-frame--visible canvas { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+  .floral-introduction.floral-introduction--leaving { transition-duration: 0.2s; }
+}

@@ -2369,7 +2369,7 @@ textarea:focus-visible {
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: clamp(96px, 15.5vh, 132px);
+  height: clamp(110px, 18vh, 160px);
   overflow: hidden;
   border-radius: 2px;
   background: #e5d8c3;
